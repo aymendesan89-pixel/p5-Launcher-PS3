@@ -15,6 +15,10 @@ PKGFILES := pkgfiles
 
 include $(PSL1GHT)/ppu_rules
 
+# GNU make predefines LD=ld; PSL1GHT's `?=` cannot override that built-in.
+# Force the PowerPC toolchain linker so PPU objects are not passed to host ld.
+LD := $(PREFIX)gcc
+
 .PHONY: all pkg clean
 all: $(TARGET).self
 
