@@ -17,7 +17,7 @@ typedef struct { uint32_t *p, off; uint16_t w,h; int id; } FB;
 static gcmContextData *ctx;
 static FB fb[NBUF];
 static volatile int running=1;
-static int selected=0, opened=0;
+static int selected=0, screen=0, page_selected=0;
 static uint32_t pitch;
 
 static void callback(uint64_t s,uint64_t p,void*u){(void)p;(void)u;if(s==SYSUTIL_EXIT_GAME)running=0;}
@@ -44,18 +44,90 @@ static const uint8_t glyph[36][5]={
 {62,81,73,69,62},{0,66,127,64,0},{66,97,81,73,70},{33,65,69,75,49},{24,20,18,127,16},{39,69,69,69,57},{60,74,73,73,48},{1,113,9,5,3},{54,73,73,73,54},{6,73,73,41,30}};
 static int gi(char c){if(c>='A'&&c<='Z')return c-'A';if(c>='0'&&c<='9')return 26+c-'0';return -1;}
 static void label(FB*b,int x,int y,const char*s,int z,uint32_t col){while(*s){int n=gi(*s++),a,r;if(n<0){x+=4*z;continue;}for(a=0;a<5;a++)for(r=0;r<7;r++)if(glyph[n][a]&(1<<r))box(b,x+a*z,y+r*z,z,z,col);x+=6*z;}}
+static void background(FB*b){
+ box(b,0,0,b->w,b->h,0x00070B18);
+ box(b,0,0,b->w,b->h/2,0x000B1530);
+ box(b,0,0,5,b->h,0x006C8CFF);
+}
+static void header(FB*b,const char*name){
+ int left=b->w/12,top=b->h/9;
+ label(b,left,top,name,3,0x00F4F6FF);
+ box(b,left,top+34,b->w-left*2,2,0x0030405A);
+ label(b,left,b->h-58,"CIRCLE BACK",1,0x0096A0B5);
+}
 static void dashboard(FB*b){
  int w=b->w,h=b->h,left=w/12,top=h/8,cw=w/5,ch=h/5,gap=w/40,i;
  const char*names[4]={"GAMES","LIBRARY","USERS","SETTINGS"};
- box(b,0,0,w,h,0x00070B18);box(b,0,0,w,h/2,0x000B1530);box(b,left,top/2,5,h-top,0x006C8CFF);
- label(b,left+28,top/2,"PLAYSTATION",3,0x00F4F6FF);label(b,left+28,top/2+32,"WELCOME BACK",1,0x0096A0B5);
- for(i=0;i<4;i++){int x=left+i*(cw+gap),y=h/2-ch/2;box(b,x,y,cw,ch,i==selected?0x00243C72:0x00131E35);box(b,x,y,cw,5,i==selected?0x006C8CFF:0x0030405A);label(b,x+16,y+ch/2-5,names[i],2,i==selected?0x00FFFFFF:0x0096A0B5);if(i==selected)box(b,x,y+ch+10,cw,4,0x006C8CFF);}
- label(b,left+28,h-70,"UP DOWN SELECT",1,0x0096A0B5);label(b,w-190,h-70,opened?"OPENED":"CROSS ENTER",1,0x00FFFFFF);
+ background(b);
+ label(b,left+28,top/2,"PLAYSTATION",3,0x00F4F6FF);
+ label(b,left+28,top/2+32,"WELCOME BACK",1,0x0096A0B5);
+ for(i=0;i<4;i++){
+  int x=left+i*(cw+gap),y=h/2-ch/2;
+  box(b,x,y,cw,ch,i==selected?0x00243C72:0x00131E35);
+  box(b,x,y,cw,5,i==selected?0x006C8CFF:0x0030405A);
+  label(b,x+16,y+ch/2-5,names[i],2,i==selected?0x00FFFFFF:0x0096A0B5);
+  if(i==selected)box(b,x,y+ch+10,cw,4,0x006C8CFF);
+ }
+ label(b,left+28,h-70,"UP DOWN CROSS OPEN",1,0x0096A0B5);
+ label(b,w-190,h-70,"CIRCLE EXIT",1,0x00FFFFFF);
+}
+static void page(FB*b){
+ int w=b->w,h=b->h,left=w/12,top=h/5,i;
+ const char *title[4]={"GAMES","LIBRARY","USERS","SETTINGS"};
+ const char *items[4][3]={
+  {"SCAN GAMES","GAME FOLDERS","BACK"},
+  {"ALL CONTENT","RECENT ITEMS","BACK"},
+  {"PLAYER 1","ADD USER","BACK"},
+  {"DISPLAY","CONTROLLER","ABOUT"}
+ };
+ background(b);header(b,title[screen-1]);
+ for(i=0;i<3;i++){
+  int y=top+i*(h/7);
+  box(b,left,y,w-left*2,h/10,i==page_selected?0x00243C72:0x00131E35);
+  if(i==page_selected)box(b,left,y,5,h/10,0x006C8CFF);
+  label(b,left+22,y+h/20-4,items[screen-1][i],2,i==page_selected?0x00FFFFFF:0x0096A0B5);
+ }
+ if(screen==1)label(b,left,h-112,"GAME SCANNER NOT IMPLEMENTED",1,0x00E0B8A0);
+ else if(screen==2)label(b,left,h-112,"LIBRARY SCANNER NOT IMPLEMENTED",1,0x00E0B8A0);
+ else if(screen==3)label(b,left,h-112,"PROFILE STORAGE NOT IMPLEMENTED",1,0x00E0B8A0);
+ else label(b,left,h-112,"SETTINGS CONTROLS NOT IMPLEMENTED",1,0x00E0B8A0);
 }
 int main(int argc,char**argv){
- int cur=0,i;(void)argc;(void)argv;if(video_init()!=0)return 1;if(ioPadInit(7)!=0)return 2;
- sysUtilRegisterCallback(0,callback,NULL);dashboard(&fb[NBUF-1]);present(NBUF-1);cur=0;
- while(running){padInfo2 info;if(ioPadGetInfo2(&info)==0)for(i=0;i<MAX_PORT_NUM;i++)if(info.port_status[i]&1u){padData d;if(ioPadGetData(i,&d)==0){if(d.BTN_UP){selected=(selected+3)%4;opened=0;}if(d.BTN_DOWN){selected=(selected+1)%4;opened=0;}if(d.BTN_CROSS)opened=1;if(d.BTN_CIRCLE)opened=0;}}
- wait_flip();dashboard(&fb[cur]);present(fb[cur].id);cur=(cur+1)%NBUF;sysUtilCheckCallback();usleep(16000);}
- sysUtilUnregisterCallback(0);ioPadEnd();gcmSetWaitFlip(ctx);rsxFinish(ctx,1);for(i=0;i<NBUF;i++)if(fb[i].p)rsxFree(fb[i].p);return 0;
+ int cur=0,i;uint32_t previous=0;(void)argc;(void)argv;
+ if(video_init()!=0)return 1;
+ if(ioPadInit(7)!=0)return 2;
+ sysUtilRegisterCallback(0,callback,NULL);
+ dashboard(&fb[NBUF-1]);present(NBUF-1);
+ while(running){
+  padInfo2 info;
+  if(ioPadGetInfo2(&info)==0)for(i=0;i<MAX_PORT_NUM;i++)if(info.port_status[i]&1u){
+   padData d;
+   if(ioPadGetData(i,&d)==0){
+    uint32_t buttons=0,pressed;
+    if(d.BTN_UP)buttons|=1u;
+    if(d.BTN_DOWN)buttons|=2u;
+    if(d.BTN_CROSS)buttons|=4u;
+    if(d.BTN_CIRCLE)buttons|=8u;
+    pressed=buttons&~previous;previous=buttons;
+    if(screen==0){
+     if(pressed&1u)selected=(selected+3)%4;
+     if(pressed&2u)selected=(selected+1)%4;
+     if(pressed&4u){screen=selected+1;page_selected=0;}
+    }else{
+     if(pressed&1u)page_selected=(page_selected+2)%3;
+     if(pressed&2u)page_selected=(page_selected+1)%3;
+     if(pressed&8u){screen=0;page_selected=0;}
+     if((pressed&4u)&&screen==3&&page_selected==2){screen=0;page_selected=0;}
+     if((pressed&4u)&&page_selected==2&&screen!=3){screen=0;page_selected=0;}
+    }
+   }
+  }
+  wait_flip();
+  if(screen==0)dashboard(&fb[cur]);else page(&fb[cur]);
+  present(fb[cur].id);cur=(cur+1)%NBUF;
+  sysUtilCheckCallback();usleep(16000);
+ }
+ sysUtilUnregisterCallback(0);ioPadEnd();gcmSetWaitFlip(ctx);rsxFinish(ctx,1);
+ for(i=0;i<NBUF;i++)if(fb[i].p)rsxFree(fb[i].p);
+ return 0;
 }
