@@ -1,14 +1,14 @@
-#include <stdio.h>
-#include <stdlib.h>
+#include <stdint.h>
 #include <unistd.h>
 #include <sysutil/sysutil.h>
 #include <io/pad.h>
 
 /*
- * Initial PS3 native starter.
- * This is not yet the graphical launcher and has not been compiled here.
- * Next steps: initialize a supported graphics library, render the UI,
- * enumerate installed content through documented PS3 APIs, then test on hardware.
+ * Initial native PS3 application.
+ * This version uses the actual PSL1GHT pad.h type names:
+ * padInfo2, port_status, and padData.
+ * It currently checks controller input and handles the system exit callback.
+ * Graphical rendering and game launching are not implemented yet.
  */
 
 static volatile int running = 1;
@@ -17,6 +17,7 @@ static void sysutil_callback(uint64_t status, uint64_t param, void *userdata)
 {
     (void)param;
     (void)userdata;
+
     if (status == SYSUTIL_EXIT_GAME) {
         running = 0;
     }
@@ -27,19 +28,24 @@ int main(int argc, char **argv)
     (void)argc;
     (void)argv;
 
+    if (ioPadInit(7) != 0) {
+        return 1;
+    }
+
     sysUtilRegisterCallback(0, sysutil_callback, NULL);
-    ioPadInit(7);
 
     while (running) {
-        ioPadInfo2 pad_info;
+        padInfo2 pad_info;
+
         if (ioPadGetInfo2(&pad_info) == 0) {
-            for (int i = 0; i < 7; ++i) {
-                if (pad_info.status[i]) {
-                    ioPadData pad_data;
-                    if (ioPadGetData(i, &pad_data) == 0) {
-                        /* Controller input is detected here.
-                         * UI rendering and navigation are not implemented yet.
+            for (uint32_t port = 0; port < MAX_PORT_NUM; ++port) {
+                if ((pad_info.port_status[port] & 1u) != 0u) {
+                    padData pad_data;
+                    if (ioPadGetData(port, &pad_data) == 0) {
+                        /* Controller data is now read using the PSL1GHT API.
+                         * Dashboard navigation will be added in the next stage.
                          */
+                        (void)pad_data;
                     }
                 }
             }
@@ -49,6 +55,7 @@ int main(int argc, char **argv)
         usleep(10000);
     }
 
+    sysUtilUnregisterCallback(0);
     ioPadEnd();
     return 0;
 }
