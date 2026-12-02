@@ -10,7 +10,7 @@ BUILD := build
 SOURCE := .
 INCLUDE :=
 DATA :=
-LIBS := -lio -lsysutil -lsysmodule -llv2 -lm
+LIBS := -lgcm_sys -lrsx -lio -lsysutil -lsysmodule -llv2 -lm
 
 TITLE := PS5 Style Launcher
 APPID := P5L000001
