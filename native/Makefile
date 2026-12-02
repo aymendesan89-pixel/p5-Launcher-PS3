@@ -39,7 +39,7 @@ endif
 
 export OFILES := $(CFILES:.c=.o) $(CXXFILES:.cpp=.o) $(SFILES:.S=.o) $(VCGFILES:.vcg=.vcg.o) $(BINFILES:.bin=.bin.o)
 export BINFILES := $(BINFILES:.bin=.bin.h)
-export INCLUDES := $(foreach dir,$(INCLUDE),-I$(CURDIR)/$(dir)) -I$(CURDIR)/$(BUILD)
+export INCLUDES := $(LIBPSL1GHT_INC) $(foreach dir,$(INCLUDE),-I$(CURDIR)/$(dir)) -I$(CURDIR)/$(BUILD)
 
 .PHONY: $(BUILD) clean pkg
 $(BUILD):
