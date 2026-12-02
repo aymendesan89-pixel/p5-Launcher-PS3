@@ -10,7 +10,9 @@ APPID := P5L000001
 CONTENTID := UP0001-$(APPID)_00-0000000000000000
 BUILDDIR := build
 CFLAGS += -std=gnu99 -Wall -I$(PS3DEV)/ppu/include
-LDFLAGS +=
+LDFLAGS += $(MACHDEP)
+LIBS := -lio -lsysutil -lsysmodule -llv2 -lm
+LIBPATHS := -L$(PORTLIBS)/lib $(LIBPSL1GHT_LIB)
 PKGFILES := pkgfiles
 
 include $(PSL1GHT)/ppu_rules
