@@ -16,7 +16,7 @@ TITLE := PS5 Style Launcher
 APPID := P5L000001
 CONTENTID := UP0001-$(APPID)_00-0000000000000000
 
-CFLAGS += -O2 -Wall -std=gnu99
+CFLAGS += -O2 -Wall -std=gnu99 $(LIBPSL1GHT_INC)
 CXXFLAGS += -O2 -Wall
 
 ifneq ($(BUILD),$(notdir $(CURDIR)))
