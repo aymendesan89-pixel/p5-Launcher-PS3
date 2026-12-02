@@ -3,7 +3,7 @@ ifeq ($(strip $(PSL1GHT)),)
 $(error "PSL1GHT must be set in the environment.")
 endif
 
-include $(PSL1GHT)/host/ppu.mk
+include $(PSL1GHT)/ppu_rules
 
 TARGET := launcher
 BUILD := build
@@ -15,7 +15,6 @@ LIBS := -lio -lsysutil -lsysmodule -llv2 -lm
 TITLE := PS5 Style Launcher
 APPID := P5L000001
 CONTENTID := UP0001-$(APPID)_00-0000000000000000
-PKGFILES := release
 
 CFLAGS += -O2 -Wall -std=gnu99
 CXXFLAGS += -O2 -Wall
@@ -42,7 +41,7 @@ export OFILES := $(CFILES:.c=.o) $(CXXFILES:.cpp=.o) $(SFILES:.S=.o) $(VCGFILES:
 export BINFILES := $(BINFILES:.bin=.bin.h)
 export INCLUDES := $(foreach dir,$(INCLUDE),-I$(CURDIR)/$(dir)) -I$(CURDIR)/$(BUILD)
 
-.PHONY: $(BUILD) clean pkg run
+.PHONY: $(BUILD) clean pkg
 $(BUILD):
 	@[ -d $@ ] || mkdir -p $@
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
