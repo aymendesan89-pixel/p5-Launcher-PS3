@@ -32,11 +32,16 @@ jobs:
           tar -xzf "$RUNNER_TEMP/ps3dev.tar.gz" -C "$GITHUB_WORKSPACE/toolchain"
           test -d "$GITHUB_WORKSPACE/toolchain/ps3dev"
 
+      - name: Get PSL1GHT headers and build rules
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/ps3dev/PSL1GHT.git "$GITHUB_WORKSPACE/PSL1GHT"
+
       - name: Build native PS3 application
         working-directory: native
         env:
           PS3DEV: ${{ github.workspace }}/toolchain/ps3dev
-          PSL1GHT: ${{ github.workspace }}/toolchain/ps3dev
+          PSL1GHT: ${{ github.workspace }}/PSL1GHT
         run: |
           set -euo pipefail
           export PATH="$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin:$PATH"
