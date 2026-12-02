@@ -1,61 +1,61 @@
-#include <stdint.h>
+#include <ppu-lv2.h>
+#include <stdlib.h>
+#include <string.h>
+#include <malloc.h>
 #include <unistd.h>
+#include <stdint.h>
 #include <sysutil/sysutil.h>
+#include <sysutil/video.h>
 #include <io/pad.h>
+#include <rsx/gcm_sys.h>
+#include <rsx/rsx.h>
 
-/*
- * Initial native PS3 application.
- * This version uses the actual PSL1GHT pad.h type names:
- * padInfo2, port_status, and padData.
- * It currently checks controller input and handles the system exit callback.
- * Graphical rendering and game launching are not implemented yet.
- */
+#define CB_SIZE 0x100000
+#define HOST_SIZE (32*1024*1024)
+#define NBUF 2
+typedef struct { uint32_t *p, off; uint16_t w,h; int id; } FB;
+static gcmContextData *ctx;
+static FB fb[NBUF];
+static volatile int running=1;
+static int selected=0, opened=0;
+static uint32_t pitch;
 
-static volatile int running = 1;
-
-static void sysutil_callback(uint64_t status, uint64_t param, void *userdata)
-{
-    (void)param;
-    (void)userdata;
-
-    if (status == SYSUTIL_EXIT_GAME) {
-        running = 0;
-    }
+static void callback(uint64_t s,uint64_t p,void*u){(void)p;(void)u;if(s==SYSUTIL_EXIT_GAME)running=0;}
+static void wait_flip(void){while(gcmGetFlipStatus()!=0)usleep(200);gcmResetFlipStatus();}
+static int video_init(void){
+ void *host=memalign(1024*1024,HOST_SIZE); videoState st; videoResolution r; videoConfiguration c; int i;
+ if(!host)return -1;
+ if(rsxInit(&ctx,CB_SIZE,HOST_SIZE,host)!=0||!ctx){free(host);return -1;}
+ if(videoGetState(0,0,&st)!=0||videoGetResolution(st.displayMode.resolution,&r)!=0)return -1;
+ memset(&c,0,sizeof(c)); c.resolution=st.displayMode.resolution;c.format=VIDEO_BUFFER_FORMAT_XRGB;c.pitch=r.width*4;c.aspect=st.displayMode.aspect;
+ if(videoConfigure(0,&c,NULL,0)!=0)return -1;
+ gcmSetFlipMode(GCM_FLIP_VSYNC);gcmResetFlipStatus();pitch=r.width*4;
+ for(i=0;i<NBUF;i++){fb[i].w=r.width;fb[i].h=r.height;fb[i].id=i;fb[i].p=(uint32_t*)rsxMemalign(64,pitch*r.height);if(!fb[i].p||rsxAddressToOffset(fb[i].p,&fb[i].off)!=0||gcmSetDisplayBuffer(i,fb[i].off,pitch,r.width,r.height)!=0)return -1;}
+ return 0;
 }
-
-int main(int argc, char **argv)
-{
-    (void)argc;
-    (void)argv;
-
-    if (ioPadInit(7) != 0) {
-        return 1;
-    }
-
-    sysUtilRegisterCallback(0, sysutil_callback, NULL);
-
-    while (running) {
-        padInfo2 pad_info;
-
-        if (ioPadGetInfo2(&pad_info) == 0) {
-            for (uint32_t port = 0; port < MAX_PORT_NUM; ++port) {
-                if ((pad_info.port_status[port] & 1u) != 0u) {
-                    padData pad_data;
-                    if (ioPadGetData(port, &pad_data) == 0) {
-                        /* Controller data is now read using the PSL1GHT API.
-                         * Dashboard navigation will be added in the next stage.
-                         */
-                        (void)pad_data;
-                    }
-                }
-            }
-        }
-
-        sysUtilCheckCallback();
-        usleep(10000);
-    }
-
-    sysUtilUnregisterCallback(0);
-    ioPadEnd();
-    return 0;
+static void present(int id){if(gcmSetFlip(ctx,id)==0){rsxFlushBuffer(ctx);gcmSetWaitFlip(ctx);}}
+static void box(FB*b,int x,int y,int w,int h,uint32_t c){
+ int yy,xx;if(x<0){w+=x;x=0;}if(y<0){h+=y;y=0;}if(x+w>b->w)w=b->w-x;if(y+h>b->h)h=b->h-y;if(w<=0||h<=0)return;
+ for(yy=y;yy<y+h;yy++){uint32_t*q=b->p+yy*b->w+x;for(xx=0;xx<w;xx++)q[xx]=c;}
+}
+/* 5x7 glyphs: A-Z then 0-9. */
+static const uint8_t glyph[36][5]={
+{126,17,17,17,126},{127,73,73,73,54},{62,65,65,65,34},{127,65,65,34,28},{127,73,73,73,65},{127,9,9,9,1},{62,65,73,73,122},{127,8,8,8,127},{0,65,127,65,0},{32,64,65,63,1},{127,8,20,34,65},{127,64,64,64,64},{127,2,12,2,127},{127,4,8,16,127},{62,65,65,65,62},{127,9,9,9,6},{62,65,81,33,94},{127,9,25,41,70},{70,73,73,73,49},{1,1,127,1,1},{63,64,64,64,63},{31,32,64,32,31},{63,64,56,64,63},{99,20,8,20,99},{7,8,112,8,7},{97,81,73,69,67},
+{62,81,73,69,62},{0,66,127,64,0},{66,97,81,73,70},{33,65,69,75,49},{24,20,18,127,16},{39,69,69,69,57},{60,74,73,73,48},{1,113,9,5,3},{54,73,73,73,54},{6,73,73,41,30}};
+static int gi(char c){if(c>='A'&&c<='Z')return c-'A';if(c>='0'&&c<='9')return 26+c-'0';return -1;}
+static void label(FB*b,int x,int y,const char*s,int z,uint32_t col){while(*s){int n=gi(*s++),a,r;if(n<0){x+=4*z;continue;}for(a=0;a<5;a++)for(r=0;r<7;r++)if(glyph[n][a]&(1<<r))box(b,x+a*z,y+r*z,z,z,col);x+=6*z;}}
+static void dashboard(FB*b){
+ int w=b->w,h=b->h,left=w/12,top=h/8,cw=w/5,ch=h/5,gap=w/40,i;
+ const char*names[4]={"GAMES","LIBRARY","USERS","SETTINGS"};
+ box(b,0,0,w,h,0x00070B18);box(b,0,0,w,h/2,0x000B1530);box(b,left,top/2,5,h-top,0x006C8CFF);
+ label(b,left+28,top/2,"PLAYSTATION",3,0x00F4F6FF);label(b,left+28,top/2+32,"WELCOME BACK",1,0x0096A0B5);
+ for(i=0;i<4;i++){int x=left+i*(cw+gap),y=h/2-ch/2;box(b,x,y,cw,ch,i==selected?0x00243C72:0x00131E35);box(b,x,y,cw,5,i==selected?0x006C8CFF:0x0030405A);label(b,x+16,y+ch/2-5,names[i],2,i==selected?0x00FFFFFF:0x0096A0B5);if(i==selected)box(b,x,y+ch+10,cw,4,0x006C8CFF);}
+ label(b,left+28,h-70,"UP DOWN SELECT",1,0x0096A0B5);label(b,w-190,h-70,opened?"OPENED":"CROSS ENTER",1,0x00FFFFFF);
+}
+int main(int argc,char**argv){
+ int cur=0,i;(void)argc;(void)argv;if(video_init()!=0)return 1;if(ioPadInit(7)!=0)return 2;
+ sysUtilRegisterCallback(0,callback,NULL);wait_flip();present(NBUF-1);
+ while(running){padInfo2 info;if(ioPadGetInfo2(&info)==0)for(i=0;i<MAX_PORT_NUM;i++)if(info.port_status[i]&1u){padData d;if(ioPadGetData(i,&d)==0){if(d.BTN_UP){selected=(selected+3)%4;opened=0;}if(d.BTN_DOWN){selected=(selected+1)%4;opened=0;}if(d.BTN_CROSS)opened=1;if(d.BTN_CIRCLE)opened=0;}}
+ wait_flip();dashboard(&fb[cur]);present(fb[cur].id);cur=(cur+1)%NBUF;sysUtilCheckCallback();usleep(16000);}
+ sysUtilUnregisterCallback(0);ioPadEnd();gcmSetWaitFlip(ctx);rsxFinish(ctx,1);for(i=0;i<NBUF;i++)if(fb[i].p)rsxFree(fb[i].p);return 0;
 }
