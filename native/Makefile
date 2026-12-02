@@ -1,49 +1,62 @@
-# PSL1GHT Makefile based on the upstream sample layout.
 .SUFFIXES:
-
 ifeq ($(strip $(PSL1GHT)),)
-$(error "Please set PSL1GHT to the PS3DEV toolchain directory")
+$(error "PSL1GHT must be set in the environment.")
 endif
+
+include $(PSL1GHT)/host/ppu.mk
 
 TARGET := launcher
 BUILD := build
-SOURCES := .
+SOURCE := .
+INCLUDE :=
 DATA :=
-INCLUDES :=
+LIBS := -lio -lsysutil -lsysmodule -llv2 -lm
 
 TITLE := PS5 Style Launcher
 APPID := P5L000001
 CONTENTID := UP0001-$(APPID)_00-0000000000000000
-LIBS := -lio -lsysutil -lsysmodule -llv2 -lm
-LIBDIRS := $(PORTLIBS)
-CFLAGS := -O2 -Wall -std=gnu99 -mcpu=cell $(MACHDEP) $(INCLUDE)
-LDFLAGS := $(MACHDEP)
+PKGFILES := release
 
-include $(PSL1GHT)/ppu_rules
+CFLAGS += -O2 -Wall -std=gnu99
+CXXFLAGS += -O2 -Wall
 
 ifneq ($(BUILD),$(notdir $(CURDIR)))
 export OUTPUT := $(CURDIR)/$(TARGET)
-export VPATH := $(foreach dir,$(SOURCES),$(CURDIR)/$(dir))
-export DEPSDIR := $(CURDIR)/$(BUILD)
+export VPATH := $(foreach dir,$(SOURCE),$(CURDIR)/$(dir)) $(foreach dir,$(DATA),$(CURDIR)/$(dir))
 export BUILDDIR := $(CURDIR)/$(BUILD)
+export DEPSDIR := $(BUILDDIR)
 
-CFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
-CPPFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.cpp)))
-sFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.s)))
-SFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.S)))
+CFILES := $(foreach dir,$(SOURCE),$(notdir $(wildcard $(dir)/*.c)))
+CXXFILES := $(foreach dir,$(SOURCE),$(notdir $(wildcard $(dir)/*.cpp)))
+SFILES := $(foreach dir,$(SOURCE),$(notdir $(wildcard $(dir)/*.S)))
+BINFILES := $(foreach dir,$(DATA),$(notdir $(wildcard $(dir)/*.bin)))
+VCGFILES := $(foreach dir,$(SOURCE),$(notdir $(wildcard $(dir)/*.vcg)))
 
-export OFILES := $(CPPFILES:.cpp=.o) $(CFILES:.c=.o) $(sFILES:.s=.o) $(SFILES:.S=.o)
-export INCLUDE := $(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) $(foreach dir,$(LIBDIRS),-I$(dir)/include) $(LIBPSL1GHT_INC) -I$(CURDIR)/$(BUILD)
-export LIBPATHS := $(foreach dir,$(LIBDIRS),-L$(dir)/lib) $(LIBPSL1GHT_LIB)
+ifeq ($(strip $(CXXFILES)),)
+export LD := $(CC)
+else
+export LD := $(CXX)
+endif
 
-.PHONY: all clean pkg
-all: $(BUILD) $(OUTPUT).self
+export OFILES := $(CFILES:.c=.o) $(CXXFILES:.cpp=.o) $(SFILES:.S=.o) $(VCGFILES:.vcg=.vcg.o) $(BINFILES:.bin=.bin.o)
+export BINFILES := $(BINFILES:.bin=.bin.h)
+export INCLUDES := $(foreach dir,$(INCLUDE),-I$(CURDIR)/$(dir)) -I$(CURDIR)/$(BUILD)
+
+.PHONY: $(BUILD) clean pkg run
 $(BUILD):
-	@mkdir -p $@
+	@[ -d $@ ] || mkdir -p $@
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
-pkg: $(BUILD) $(OUTPUT).pkg
+
 clean:
-	@rm -rf $(BUILD) $(OUTPUT).elf $(OUTPUT).self $(OUTPUT).fake.self $(OUTPUT).pkg $(OUTPUT).gnpdrm.pkg
+	@echo "[RM] $(notdir $(OUTPUT))"
+	@rm -rf $(BUILD) $(OUTPUT).elf $(OUTPUT).self $(OUTPUT).a $(OUTPUT)*.pkg
+
+pkg: $(BUILD) $(OUTPUT).pkg
+
 else
 DEPENDS := $(OFILES:.o=.d)
+$(OUTPUT).self: $(OUTPUT).elf
+$(OUTPUT).elf: $(OFILES)
+$(OFILES): $(BINFILES)
+-include $(DEPENDS)
 endif
