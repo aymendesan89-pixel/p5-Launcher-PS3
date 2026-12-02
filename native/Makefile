@@ -1,31 +1,49 @@
-# PS3 PSL1GHT project Makefile
-# Requires PS3DEV and PSL1GHT to point to a working PS3DEV installation.
-
+# PSL1GHT Makefile based on the upstream sample layout.
 .SUFFIXES:
 
-include $(PSL1GHT)/ppu_rules
+ifeq ($(strip $(PSL1GHT)),)
+$(error "Please set PSL1GHT to the PS3DEV toolchain directory")
+endif
 
 TARGET := launcher
-OFILES := main.o
+BUILD := build
+SOURCES := .
+DATA :=
+INCLUDES :=
+
 TITLE := PS5 Style Launcher
 APPID := P5L000001
 CONTENTID := UP0001-$(APPID)_00-0000000000000000
-BUILDDIR := build
-
-CFLAGS += -std=gnu99 -Wall $(MACHDEP) $(LIBPSL1GHT_INC)
-LDFLAGS += $(MACHDEP)
 LIBS := -lio -lsysutil -lsysmodule -llv2 -lm
-LIBPATHS := -L$(PORTLIBS)/lib $(LIBPSL1GHT_LIB)
-PKGFILES := pkgfiles
+LIBDIRS := $(PORTLIBS)
+CFLAGS := -O2 -Wall -std=gnu99 -mcpu=cell $(MACHDEP) $(INCLUDE)
+LDFLAGS := $(MACHDEP)
 
-# Force the PPU cross-compiler linker, not GNU make's built-in host ld.
-LD := $(PREFIX)gcc
+include $(PSL1GHT)/ppu_rules
 
-.PHONY: all pkg clean
-all: $(TARGET).self
+ifneq ($(BUILD),$(notdir $(CURDIR)))
+export OUTPUT := $(CURDIR)/$(TARGET)
+export VPATH := $(foreach dir,$(SOURCES),$(CURDIR)/$(dir))
+export DEPSDIR := $(CURDIR)/$(BUILD)
+export BUILDDIR := $(CURDIR)/$(BUILD)
 
-pkg: $(TARGET).pkg
+CFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
+CPPFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.cpp)))
+sFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.s)))
+SFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.S)))
 
+export OFILES := $(CPPFILES:.cpp=.o) $(CFILES:.c=.o) $(sFILES:.s=.o) $(SFILES:.S=.o)
+export INCLUDE := $(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) $(foreach dir,$(LIBDIRS),-I$(dir)/include) $(LIBPSL1GHT_INC) -I$(CURDIR)/$(BUILD)
+export LIBPATHS := $(foreach dir,$(LIBDIRS),-L$(dir)/lib) $(LIBPSL1GHT_LIB)
+
+.PHONY: all clean pkg
+all: $(BUILD) $(OUTPUT).self
+$(BUILD):
+	@mkdir -p $@
+	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
+pkg: $(BUILD) $(OUTPUT).pkg
 clean:
-	rm -f $(OFILES) $(TARGET).elf $(TARGET).self $(TARGET).fake.self $(TARGET).pkg $(TARGET).gnpdrm.pkg
-	rm -rf $(BUILDDIR)
+	@rm -rf $(BUILD) $(OUTPUT).elf $(OUTPUT).self $(OUTPUT).fake.self $(OUTPUT).pkg $(OUTPUT).gnpdrm.pkg
+else
+DEPENDS := $(OFILES:.o=.d)
+endif
