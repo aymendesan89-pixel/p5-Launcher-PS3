@@ -37,6 +37,17 @@ jobs:
           set -euo pipefail
           git clone --depth 1 https://github.com/ps3dev/PSL1GHT.git "$GITHUB_WORKSPACE/PSL1GHT"
 
+      - name: Build and install PSL1GHT SDK libraries
+        env:
+          PS3DEV: ${{ github.workspace }}/toolchain/ps3dev
+          PSL1GHT: ${{ github.workspace }}/PSL1GHT
+        run: |
+          set -euo pipefail
+          export PATH="$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin:$PATH"
+          make install-ctrl
+          make -j2
+          make install
+
       - name: Build native PS3 application
         working-directory: native
         env:
