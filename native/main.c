@@ -54,7 +54,7 @@ static void dashboard(FB*b){
 }
 int main(int argc,char**argv){
  int cur=0,i;(void)argc;(void)argv;if(video_init()!=0)return 1;if(ioPadInit(7)!=0)return 2;
- sysUtilRegisterCallback(0,callback,NULL);wait_flip();present(NBUF-1);
+ sysUtilRegisterCallback(0,callback,NULL);dashboard(&fb[NBUF-1]);present(NBUF-1);cur=0;
  while(running){padInfo2 info;if(ioPadGetInfo2(&info)==0)for(i=0;i<MAX_PORT_NUM;i++)if(info.port_status[i]&1u){padData d;if(ioPadGetData(i,&d)==0){if(d.BTN_UP){selected=(selected+3)%4;opened=0;}if(d.BTN_DOWN){selected=(selected+1)%4;opened=0;}if(d.BTN_CROSS)opened=1;if(d.BTN_CIRCLE)opened=0;}}
  wait_flip();dashboard(&fb[cur]);present(fb[cur].id);cur=(cur+1)%NBUF;sysUtilCheckCallback();usleep(16000);}
  sysUtilUnregisterCallback(0);ioPadEnd();gcmSetWaitFlip(ctx);rsxFinish(ctx,1);for(i=0;i<NBUF;i++)if(fb[i].p)rsxFree(fb[i].p);return 0;
