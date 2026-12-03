@@ -22,16 +22,6 @@ static uint32_t pitch;
 
 static void callback(uint64_t s,uint64_t p,void*u){(void)p;(void)u;if(s==SYSUTIL_EXIT_GAME)running=0;}
 static void wait_flip(void){while(gcmGetFlipStatus()!=0)usleep(200);gcmResetFlipStatus();}
-#define GCM_LABEL_INDEX 255
-static void wait_rsx_idle(void){
- uint32_t value=1;
- rsxSetWriteBackendLabel(ctx,GCM_LABEL_INDEX,value);
- rsxSetWaitLabel(ctx,GCM_LABEL_INDEX,value);
- value++;
- rsxSetWriteBackendLabel(ctx,GCM_LABEL_INDEX,value);
- rsxFlushBuffer(ctx);
- while(*(volatile uint32_t*)gcmGetLabelAddress(GCM_LABEL_INDEX)!=value)usleep(30);
-}
 static int video_init(void){
  static void *host;
  videoState st;
@@ -48,7 +38,6 @@ static int video_init(void){
  cfg.format=VIDEO_BUFFER_FORMAT_XRGB;
  cfg.pitch=r.width*4;
  cfg.aspect=st.displayMode.aspect;
- wait_rsx_idle();
  if(videoConfigure(0,&cfg,NULL,0)!=0)goto fail;
  if(videoGetState(0,0,&st)!=0)goto fail;
  gcmSetFlipMode(GCM_FLIP_VSYNC);
