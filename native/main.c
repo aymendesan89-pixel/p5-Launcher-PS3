@@ -22,16 +22,52 @@ static uint32_t pitch;
 
 static void callback(uint64_t s,uint64_t p,void*u){(void)p;(void)u;if(s==SYSUTIL_EXIT_GAME)running=0;}
 static void wait_flip(void){while(gcmGetFlipStatus()!=0)usleep(200);gcmResetFlipStatus();}
+#define GCM_LABEL_INDEX 255
+static void wait_rsx_idle(void){
+ uint32_t value=1;
+ rsxSetWriteBackendLabel(ctx,GCM_LABEL_INDEX,value);
+ rsxSetWaitLabel(ctx,GCM_LABEL_INDEX,value);
+ value++;
+ rsxSetWriteBackendLabel(ctx,GCM_LABEL_INDEX,value);
+ rsxFlushBuffer(ctx);
+ while(*(volatile uint32_t*)gcmGetLabelAddress(GCM_LABEL_INDEX)!=value)usleep(30);
+}
 static int video_init(void){
- void *host=memalign(1024*1024,HOST_SIZE); videoState st; videoResolution r; videoConfiguration c; int i;
+ static void *host;
+ videoState st;
+ videoResolution r;
+ videoConfiguration cfg;
+ int i;
+ host=memalign(1024*1024,HOST_SIZE);
  if(!host)return -1;
- if(rsxInit(&ctx,CB_SIZE,HOST_SIZE,host)!=0||!ctx){free(host);return -1;}
- if(videoGetState(0,0,&st)!=0||videoGetResolution(st.displayMode.resolution,&r)!=0)return -1;
- memset(&c,0,sizeof(c)); c.resolution=st.displayMode.resolution;c.format=VIDEO_BUFFER_FORMAT_XRGB;c.pitch=r.width*4;c.aspect=st.displayMode.aspect;
- if(videoConfigure(0,&c,NULL,0)!=0)return -1;
- gcmSetFlipMode(GCM_FLIP_VSYNC);gcmResetFlipStatus();pitch=r.width*4;
- for(i=0;i<NBUF;i++){fb[i].w=r.width;fb[i].h=r.height;fb[i].id=i;fb[i].p=(uint32_t*)rsxMemalign(64,pitch*r.height);if(!fb[i].p||rsxAddressToOffset(fb[i].p,&fb[i].off)!=0||gcmSetDisplayBuffer(i,fb[i].off,pitch,r.width,r.height)!=0)return -1;}
+ if(rsxInit(&ctx,CB_SIZE,HOST_SIZE,host)!=0||!ctx)goto fail;
+ if(videoGetState(0,0,&st)!=0)goto fail;
+ if(videoGetResolution(st.displayMode.resolution,&r)!=0)goto fail;
+ memset(&cfg,0,sizeof(cfg));
+ cfg.resolution=st.displayMode.resolution;
+ cfg.format=VIDEO_BUFFER_FORMAT_XRGB;
+ cfg.pitch=r.width*4;
+ cfg.aspect=st.displayMode.aspect;
+ wait_rsx_idle();
+ if(videoConfigure(0,&cfg,NULL,0)!=0)goto fail;
+ if(videoGetState(0,0,&st)!=0)goto fail;
+ gcmSetFlipMode(GCM_FLIP_VSYNC);
+ pitch=r.width*4;
+ for(i=0;i<NBUF;i++){
+  fb[i].w=r.width;fb[i].h=r.height;fb[i].id=i;
+  fb[i].p=(uint32_t*)rsxMemalign(64,pitch*r.height);
+  if(!fb[i].p)goto fail;
+  memset(fb[i].p,0,pitch*r.height);
+  if(rsxAddressToOffset(fb[i].p,&fb[i].off)!=0)goto fail;
+  if(gcmSetDisplayBuffer(i,fb[i].off,pitch,r.width,r.height)!=0)goto fail;
+ }
+ gcmResetFlipStatus();
  return 0;
+fail:
+ for(i=0;i<NBUF;i++){if(fb[i].p){rsxFree(fb[i].p);fb[i].p=NULL;}}
+ if(ctx){rsxFinish(ctx,0);ctx=NULL;}
+ if(host){free(host);host=NULL;}
+ return -1;
 }
 static void present(int id){if(gcmSetFlip(ctx,id)==0){rsxFlushBuffer(ctx);gcmSetWaitFlip(ctx);}}
 static void box(FB*b,int x,int y,int w,int h,uint32_t c){
