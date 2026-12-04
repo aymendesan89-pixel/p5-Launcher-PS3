@@ -20,6 +20,21 @@ typedef struct { uint32_t *p, off; uint16_t w,h; int id; } FB;
 static gcmContextData *ctx;
 static FB fb[NBUF];
 static volatile int running=1;
+
+#define GCM_LABEL_INDEX 255
+static void waitFinish(gcmContextData *context, uint32_t labelValue){
+ rsxSetWriteBackendLabel(context,GCM_LABEL_INDEX,labelValue);
+ rsxFlushBuffer(context);
+ while(*(volatile uint32_t*)gcmGetLabelAddress(GCM_LABEL_INDEX)!=labelValue)
+  usleep(30);
+}
+static void waitRSXIdle(gcmContextData *context){
+ uint32_t labelValue=1;
+ rsxSetWriteBackendLabel(context,GCM_LABEL_INDEX,labelValue);
+ rsxSetWaitLabel(context,GCM_LABEL_INDEX,labelValue);
+ labelValue++;
+ waitFinish(context,labelValue);
+}
 static int selected=0, screen=0, page_selected=0;
 static uint32_t pitch;
 
@@ -41,7 +56,7 @@ static int video_init(void){
  cfg.format=VIDEO_BUFFER_FORMAT_XRGB;
  cfg.pitch=r.width*4;
  cfg.aspect=st.displayMode.aspect;
- if(videoConfigure(0,&cfg,NULL,0)!=0)goto fail;
+ waitRSXIdle(ctx);\n if(videoConfigure(0,&cfg,NULL,0)!=0)goto fail;
  if(videoGetState(0,0,&st)!=0)goto fail;
  gcmSetFlipMode(GCM_FLIP_VSYNC);
  pitch=r.width*4;
