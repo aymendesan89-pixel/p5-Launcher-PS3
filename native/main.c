@@ -66,8 +66,8 @@ static uint32_t pitch;
 
 static void callback(uint64_t s,uint64_t p,void*u){(void)p;(void)u;if(s==SYSUTIL_EXIT_GAME)running=0;}
 static void wait_flip(void){
- /* PSL1GHT: zero means no flip has happened yet; nonzero means it has. */
- while(gcmGetFlipStatus()==0)usleep(200);
+ /* Match the upstream PSL1GHT videoTest sample: wait while flip status is nonzero. */
+ while(gcmGetFlipStatus()!=0)usleep(200);
  gcmResetFlipStatus();
 }
 static int video_init(int *error_code){
