@@ -36,6 +36,17 @@ static void show_startup_error(int code){
  }
 }
 
+static void show_startup_checkpoint(int stage){
+ char message[160];
+ msgType type=(msgType)(MSG_DIALOG_NORMAL|MSG_DIALOG_BTN_OK);
+ snprintf(message,sizeof(message),"PS5 Launcher diagnostic checkpoint: %d. Press OK and report this number.",stage);
+ startup_dialog_done=0;
+ if(msgDialogOpen2(type,message,startup_dialog_callback,NULL,NULL)==0){
+  while(!startup_dialog_done){sysUtilCheckCallback();usleep(10000);}
+  msgDialogAbort();
+ }
+}
+
 #define GCM_LABEL_INDEX 255
 static void waitFinish(gcmContextData *context, uint32_t labelValue){
  rsxSetWriteBackendLabel(context,GCM_LABEL_INDEX,labelValue);
@@ -155,10 +166,12 @@ int main(int argc,char**argv){
  int cur=0,i,init_error=0;uint32_t previous=0;(void)argc;(void)argv;
  sysUtilRegisterCallback(0,callback,NULL);
  if(video_init(&init_error)!=0){show_startup_error(init_error?init_error:99);sysUtilUnregisterCallback(0);return 0;}
+ show_startup_checkpoint(20);
  /* Controller initialization is optional: never quit to XMB just because
     the pad service is unavailable. The dashboard must still be displayed. */
  int pad_ready=(ioPadInit(7)==0);
  dashboard(&fb[NBUF-1]);present(NBUF-1);
+ show_startup_checkpoint(21);
  while(running){
   padInfo2 info;
   if(pad_ready && ioPadGetInfo2(&info)==0)for(i=0;i<MAX_PORT_NUM;i++)if(info.port_status[i]&1u){
@@ -189,6 +202,7 @@ int main(int argc,char**argv){
   /* VSYNC is the frame clock; do not add a second 16 ms sleep here,
      which would unnecessarily reduce the dashboard refresh rate. */
   sysUtilCheckCallback();
+  if(cur==1){show_startup_checkpoint(22);cur=2;}
  }
  sysUtilUnregisterCallback(0);if(pad_ready)ioPadEnd();gcmSetWaitFlip(ctx);
  for(i=0;i<NBUF;i++)if(fb[i].p){rsxFree(fb[i].p);fb[i].p=NULL;}
