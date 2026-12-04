@@ -4,8 +4,10 @@
 #include <malloc.h>
 #include <unistd.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <sys/process.h>
 #include <sysutil/sysutil.h>
+#include <sysutil/msg.h>
 #include <sysutil/video.h>
 #include <io/pad.h>
 #include <rsx/gcm_sys.h>
@@ -20,6 +22,18 @@ typedef struct { uint32_t *p, off; uint16_t w,h; int id; } FB;
 static gcmContextData *ctx;
 static FB fb[NBUF];
 static volatile int running=1;
+static volatile int startup_dialog_done=0;
+static void startup_dialog_callback(msgButton button,void *userdata){(void)userdata;if(button!=MSG_DIALOG_BTN_NONE)startup_dialog_done=1;}
+static void show_startup_error(int code){
+ char message[160];
+ msgType type=(msgType)(MSG_DIALOG_NORMAL|MSG_DIALOG_BTN_OK);
+ snprintf(message,sizeof(message),"PS5 Launcher startup failed. Diagnostic code: %d. Please report this number.",code);
+ startup_dialog_done=0;
+ if(msgDialogOpen2(type,message,startup_dialog_callback,NULL,NULL)==0){
+  while(!startup_dialog_done){sysUtilCheckCallback();usleep(10000);}
+  msgDialogAbort();
+ }
+}
 
 #define GCM_LABEL_INDEX 255
 static void waitFinish(gcmContextData *context, uint32_t labelValue){
@@ -40,34 +54,35 @@ static uint32_t pitch;
 
 static void callback(uint64_t s,uint64_t p,void*u){(void)p;(void)u;if(s==SYSUTIL_EXIT_GAME)running=0;}
 static void wait_flip(void){while(gcmGetFlipStatus()!=0)usleep(200);gcmResetFlipStatus();}
-static int video_init(void){
+static int video_init(int *error_code){
  static void *host;
  videoState st;
  videoResolution r;
  videoConfiguration cfg;
  int i;
+ if(error_code)*error_code=0;
  host=memalign(1024*1024,HOST_SIZE);
- if(!host)return -1;
- if(rsxInit(&ctx,CB_SIZE,HOST_SIZE,host)!=0||!ctx)goto fail;
- if(videoGetState(0,0,&st)!=0)goto fail;
- if(videoGetResolution(st.displayMode.resolution,&r)!=0)goto fail;
+ if(!host){if(error_code)*error_code=1;goto fail;}
+ if(rsxInit(&ctx,CB_SIZE,HOST_SIZE,host)!=0||!ctx){if(error_code)*error_code=2;goto fail;}
+ if(videoGetState(0,0,&st)!=0){if(error_code)*error_code=3;goto fail;}
+ if(videoGetResolution(st.displayMode.resolution,&r)!=0){if(error_code)*error_code=4;goto fail;}
  memset(&cfg,0,sizeof(cfg));
  cfg.resolution=st.displayMode.resolution;
  cfg.format=VIDEO_BUFFER_FORMAT_XRGB;
  cfg.pitch=r.width*4;
  cfg.aspect=st.displayMode.aspect;
  waitRSXIdle(ctx);
- if(videoConfigure(0,&cfg,NULL,0)!=0)goto fail;
- if(videoGetState(0,0,&st)!=0)goto fail;
+ if(videoConfigure(0,&cfg,NULL,0)!=0){if(error_code)*error_code=5;goto fail;}
+ if(videoGetState(0,0,&st)!=0){if(error_code)*error_code=6;goto fail;}
  gcmSetFlipMode(GCM_FLIP_VSYNC);
  pitch=r.width*4;
  for(i=0;i<NBUF;i++){
   fb[i].w=r.width;fb[i].h=r.height;fb[i].id=i;
   fb[i].p=(uint32_t*)rsxMemalign(64,pitch*r.height);
-  if(!fb[i].p)goto fail;
+  if(!fb[i].p){if(error_code)*error_code=7+i;goto fail;}
   memset(fb[i].p,0,pitch*r.height);
-  if(rsxAddressToOffset(fb[i].p,&fb[i].off)!=0)goto fail;
-  if(gcmSetDisplayBuffer(i,fb[i].off,pitch,r.width,r.height)!=0)goto fail;
+  if(rsxAddressToOffset(fb[i].p,&fb[i].off)!=0){if(error_code)*error_code=9+i;goto fail;}
+  if(gcmSetDisplayBuffer(i,fb[i].off,pitch,r.width,r.height)!=0){if(error_code)*error_code=11+i;goto fail;}
  }
  gcmResetFlipStatus();
  return 0;
@@ -137,12 +152,12 @@ static void page(FB*b){
  else label(b,left,h-112,"SETTINGS CONTROLS NOT IMPLEMENTED",1,0x00E0B8A0);
 }
 int main(int argc,char**argv){
- int cur=0,i;uint32_t previous=0;(void)argc;(void)argv;
- if(video_init()!=0)return 1;
+ int cur=0,i,init_error=0;uint32_t previous=0;(void)argc;(void)argv;
+ sysUtilRegisterCallback(0,callback,NULL);
+ if(video_init(&init_error)!=0){show_startup_error(init_error?init_error:99);sysUtilUnregisterCallback(0);return 0;}
  /* Controller initialization is optional: never quit to XMB just because
     the pad service is unavailable. The dashboard must still be displayed. */
  int pad_ready=(ioPadInit(7)==0);
- sysUtilRegisterCallback(0,callback,NULL);
  dashboard(&fb[NBUF-1]);present(NBUF-1);
  while(running){
   padInfo2 info;
