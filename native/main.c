@@ -163,7 +163,7 @@ static void page(FB*b){
  else label(b,left,h-112,"SETTINGS CONTROLS NOT IMPLEMENTED",1,0x00E0B8A0);
 }
 int main(int argc,char**argv){
- int cur=0,i,init_error=0;uint32_t previous=0;(void)argc;(void)argv;
+ int cur=0,i,init_error=0,loop_checkpoint_shown=0;uint32_t previous=0;(void)argc;(void)argv;
  sysUtilRegisterCallback(0,callback,NULL);
  if(video_init(&init_error)!=0){show_startup_error(init_error?init_error:99);sysUtilUnregisterCallback(0);return 0;}
  show_startup_checkpoint(20);
@@ -202,7 +202,7 @@ int main(int argc,char**argv){
   /* VSYNC is the frame clock; do not add a second 16 ms sleep here,
      which would unnecessarily reduce the dashboard refresh rate. */
   sysUtilCheckCallback();
-  if(cur==1){show_startup_checkpoint(22);cur=2;}
+  if(!loop_checkpoint_shown){show_startup_checkpoint(22);loop_checkpoint_shown=1;}
  }
  sysUtilUnregisterCallback(0);if(pad_ready)ioPadEnd();gcmSetWaitFlip(ctx);
  for(i=0;i<NBUF;i++)if(fb[i].p){rsxFree(fb[i].p);fb[i].p=NULL;}
