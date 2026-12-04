@@ -5,6 +5,31 @@
 #include <unistd.h>
 #include <stdint.h>
 #include <sysutil/sysutil.h>
+#include <sysutil/msg.h>
+#include <stdio.h>
+
+static volatile int diag_done = 0;
+static void diag_callback(msgButton button, void *userdata) {
+    (void)button;
+    (void)userdata;
+    diag_done = 1;
+}
+static void show_diag_error(int code) {
+    char message[160];
+    msgType type = (msgType)(MSG_DIALOG_NORMAL | MSG_DIALOG_BTN_OK);
+    snprintf(message, sizeof(message),
+             "RSX test could not initialize display. Error stage: %d. Report this number.",
+             code);
+    diag_done = 0;
+    if (msgDialogOpen2(type, message, diag_callback, NULL, NULL) == 0) {
+        while (!diag_done) {
+            sysUtilCheckCallback();
+            usleep(10000);
+        }
+        msgDialogAbort();
+    }
+}
+
 #include <sysutil/video.h>
 #include <io/pad.h>
 #include <rsx/gcm_sys.h>
@@ -136,8 +161,10 @@ int main(int argc, char **argv) {
     (void)argv;
 
     rc = initScreen();
-    if (rc != 0)
+    if (rc != 0) {
+        show_diag_error(rc);
         return 20 + rc;
+    }
 
     ioPadInit(7);
     flip(NBUF - 1);
