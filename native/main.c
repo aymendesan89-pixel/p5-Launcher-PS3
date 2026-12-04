@@ -35,8 +35,6 @@ static int video_init(void){
  if(!host)return -1;
  if(rsxInit(&ctx,CB_SIZE,HOST_SIZE,host)!=0||!ctx)goto fail;
  if(videoGetState(0,0,&st)!=0)goto fail;
- /* Match the official PSL1GHT videoTest initialization: display must be enabled. */
- if(st.state!=0)goto fail;
  if(videoGetResolution(st.displayMode.resolution,&r)!=0)goto fail;
  memset(&cfg,0,sizeof(cfg));
  cfg.resolution=st.displayMode.resolution;
