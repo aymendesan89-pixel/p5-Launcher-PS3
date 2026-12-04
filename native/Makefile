@@ -16,8 +16,9 @@ TITLE := PS5 Style Launcher
 APPID := P5L000001
 CONTENTID := UP0001-$(APPID)_00-0000000000000000
 
-CFLAGS += -O2 -Wall -std=gnu99 $(LIBPSL1GHT_INC)
-CXXFLAGS += -O2 -Wall
+CFLAGS += -O2 -Wall -std=gnu99 -mcpu=cell $(MACHDEP) $(LIBPSL1GHT_INC)
+LDFLAGS += $(MACHDEP)
+CXXFLAGS += -O2 -Wall -mcpu=cell $(MACHDEP)
 
 ifneq ($(BUILD),$(notdir $(CURDIR)))
 export OUTPUT := $(CURDIR)/$(TARGET)
