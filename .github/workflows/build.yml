@@ -49,7 +49,7 @@ jobs:
           make -j2
           make install
 
-      - name: Build native PS3 application and XMB assets
+      - name: Build native launcher and XMB assets
         working-directory: native
         env:
           PS3DEV: ${{ github.workspace }}/toolchain/ps3dev
@@ -60,6 +60,19 @@ jobs:
           python3 generate_xmb_assets.py
           test -s ICON0.PNG
           test -s PIC1.PNG
+          make clean
+          make
+          make pkg
+
+      - name: Build independent PSL1GHT RSX smoke test
+        working-directory: smoke
+        env:
+          PS3DEV: ${{ github.workspace }}/toolchain/ps3dev
+          PSL1GHT: ${{ github.workspace }}/toolchain/psl1ght-sdk
+        run: |
+          set -euo pipefail
+          export PATH="$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin:$PATH"
+          test -s ../native/ICON0.PNG
           make clean
           make
           make pkg
@@ -75,4 +88,8 @@ jobs:
             native/launcher.gnpdrm.pkg
             native/ICON0.PNG
             native/PIC1.PNG
+            smoke/rsx-smoke.elf
+            smoke/rsx-smoke.self
+            smoke/rsx-smoke.pkg
+            smoke/rsx-smoke.gnpdrm.pkg
           if-no-files-found: error
