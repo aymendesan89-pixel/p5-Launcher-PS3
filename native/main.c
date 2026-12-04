@@ -65,7 +65,11 @@ static int selected=0, screen=0, page_selected=0;
 static uint32_t pitch;
 
 static void callback(uint64_t s,uint64_t p,void*u){(void)p;(void)u;if(s==SYSUTIL_EXIT_GAME)running=0;}
-static void wait_flip(void){while(gcmGetFlipStatus()!=0)usleep(200);gcmResetFlipStatus();}
+static void wait_flip(void){
+ /* PSL1GHT: zero means no flip has happened yet; nonzero means it has. */
+ while(gcmGetFlipStatus()==0)usleep(200);
+ gcmResetFlipStatus();
+}
 static int video_init(int *error_code){
  videoState st;
  videoResolution r;
