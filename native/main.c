@@ -4,6 +4,7 @@
 #include <malloc.h>
 #include <unistd.h>
 #include <stdint.h>
+#include <sys/process.h>
 #include <sysutil/sysutil.h>
 #include <sysutil/video.h>
 #include <io/pad.h>
@@ -11,6 +12,8 @@
 #include <rsx/rsx.h>
 
 #define CB_SIZE 0x100000
+
+SYS_PROCESS_PARAM(1001, 0x100000);
 #define HOST_SIZE (32*1024*1024)
 #define NBUF 2
 typedef struct { uint32_t *p, off; uint16_t w,h; int id; } FB;
