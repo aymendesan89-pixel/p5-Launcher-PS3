@@ -23,7 +23,7 @@ static gcmContextData *ctx;
 static FB fb[NBUF];
 static volatile int running=1;
 static volatile int startup_dialog_done=0;
-static void startup_dialog_callback(msgButton button,void *userdata){(void)userdata;if(button!=MSG_DIALOG_BTN_NONE)startup_dialog_done=1;}
+static void startup_dialog_callback(msgButton button,void *userdata){(void)button;(void)userdata;startup_dialog_done=1;}
 static void show_startup_error(int code){
  char message[160];
  msgType type=(msgType)(MSG_DIALOG_NORMAL|MSG_DIALOG_BTN_OK);
