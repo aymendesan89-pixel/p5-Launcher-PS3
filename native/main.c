@@ -20,6 +20,7 @@ SYS_PROCESS_PARAM(1001, 0x100000);
 #define NBUF 2
 typedef struct { uint32_t *p, off; uint16_t w,h; int id; } FB;
 static gcmContextData *ctx;
+static void *host_mem;
 static FB fb[NBUF];
 static volatile int running=1;
 static volatile int startup_dialog_done=0;
@@ -55,15 +56,14 @@ static uint32_t pitch;
 static void callback(uint64_t s,uint64_t p,void*u){(void)p;(void)u;if(s==SYSUTIL_EXIT_GAME)running=0;}
 static void wait_flip(void){while(gcmGetFlipStatus()!=0)usleep(200);gcmResetFlipStatus();}
 static int video_init(int *error_code){
- static void *host;
  videoState st;
  videoResolution r;
  videoConfiguration cfg;
  int i;
  if(error_code)*error_code=0;
- host=memalign(1024*1024,HOST_SIZE);
- if(!host){if(error_code)*error_code=1;goto fail;}
- if(rsxInit(&ctx,CB_SIZE,HOST_SIZE,host)!=0||!ctx){if(error_code)*error_code=2;goto fail;}
+ host_mem=memalign(1024*1024,HOST_SIZE);
+ if(!host_mem){if(error_code)*error_code=1;goto fail;}
+ if(rsxInit(&ctx,CB_SIZE,HOST_SIZE,host_mem)!=0||!ctx){if(error_code)*error_code=2;goto fail;}
  if(videoGetState(0,0,&st)!=0){if(error_code)*error_code=3;goto fail;}
  if(videoGetResolution(st.displayMode.resolution,&r)!=0){if(error_code)*error_code=4;goto fail;}
  memset(&cfg,0,sizeof(cfg));
@@ -89,7 +89,7 @@ static int video_init(int *error_code){
 fail:
  for(i=0;i<NBUF;i++){if(fb[i].p){rsxFree(fb[i].p);fb[i].p=NULL;}}
  if(ctx){rsxFinish(ctx,0);ctx=NULL;}
- if(host){free(host);host=NULL;}
+ if(host_mem){free(host_mem);host_mem=NULL;}
  return -1;
 }
 static void present(int id){if(gcmSetFlip(ctx,id)==0){rsxFlushBuffer(ctx);gcmSetWaitFlip(ctx);}}
@@ -188,7 +188,9 @@ int main(int argc,char**argv){
   present(fb[cur].id);cur=(cur+1)%NBUF;
   sysUtilCheckCallback();usleep(16000);
  }
- sysUtilUnregisterCallback(0);if(pad_ready)ioPadEnd();gcmSetWaitFlip(ctx);rsxFinish(ctx,1);
- for(i=0;i<NBUF;i++)if(fb[i].p)rsxFree(fb[i].p);
+ sysUtilUnregisterCallback(0);if(pad_ready)ioPadEnd();gcmSetWaitFlip(ctx);
+ for(i=0;i<NBUF;i++)if(fb[i].p){rsxFree(fb[i].p);fb[i].p=NULL;}
+ rsxFinish(ctx,1);ctx=NULL;
+ if(host_mem){free(host_mem);host_mem=NULL;}
  return 0;
 }
