@@ -35,6 +35,8 @@ static int video_init(void){
  if(!host)return -1;
  if(rsxInit(&ctx,CB_SIZE,HOST_SIZE,host)!=0||!ctx)goto fail;
  if(videoGetState(0,0,&st)!=0)goto fail;
+ /* Match the official PSL1GHT videoTest initialization: display must be enabled. */
+ if(st.state!=0)goto fail;
  if(videoGetResolution(st.displayMode.resolution,&r)!=0)goto fail;
  memset(&cfg,0,sizeof(cfg));
  cfg.resolution=st.displayMode.resolution;
@@ -123,12 +125,14 @@ static void page(FB*b){
 int main(int argc,char**argv){
  int cur=0,i;uint32_t previous=0;(void)argc;(void)argv;
  if(video_init()!=0)return 1;
- if(ioPadInit(7)!=0)return 2;
+ /* Controller initialization is optional: never quit to XMB just because
+    the pad service is unavailable. The dashboard must still be displayed. */
+ int pad_ready=(ioPadInit(7)==0);
  sysUtilRegisterCallback(0,callback,NULL);
  dashboard(&fb[NBUF-1]);present(NBUF-1);
  while(running){
   padInfo2 info;
-  if(ioPadGetInfo2(&info)==0)for(i=0;i<MAX_PORT_NUM;i++)if(info.port_status[i]&1u){
+  if(pad_ready && ioPadGetInfo2(&info)==0)for(i=0;i<MAX_PORT_NUM;i++)if(info.port_status[i]&1u){
    padData d;
    if(ioPadGetData(i,&d)==0){
     uint32_t buttons=0,pressed;
@@ -155,7 +159,7 @@ int main(int argc,char**argv){
   present(fb[cur].id);cur=(cur+1)%NBUF;
   sysUtilCheckCallback();usleep(16000);
  }
- sysUtilUnregisterCallback(0);ioPadEnd();gcmSetWaitFlip(ctx);rsxFinish(ctx,1);
+ sysUtilUnregisterCallback(0);if(pad_ready)ioPadEnd();gcmSetWaitFlip(ctx);rsxFinish(ctx,1);
  for(i=0;i<NBUF;i++)if(fb[i].p)rsxFree(fb[i].p);
  return 0;
 }
