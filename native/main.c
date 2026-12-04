@@ -186,7 +186,9 @@ int main(int argc,char**argv){
   wait_flip();
   if(screen==0)dashboard(&fb[cur]);else page(&fb[cur]);
   present(fb[cur].id);cur=(cur+1)%NBUF;
-  sysUtilCheckCallback();usleep(16000);
+  /* VSYNC is the frame clock; do not add a second 16 ms sleep here,
+     which would unnecessarily reduce the dashboard refresh rate. */
+  sysUtilCheckCallback();
  }
  sysUtilUnregisterCallback(0);if(pad_ready)ioPadEnd();gcmSetWaitFlip(ctx);
  for(i=0;i<NBUF;i++)if(fb[i].p){rsxFree(fb[i].p);fb[i].p=NULL;}
