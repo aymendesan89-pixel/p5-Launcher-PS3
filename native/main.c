@@ -56,7 +56,8 @@ static int video_init(void){
  cfg.format=VIDEO_BUFFER_FORMAT_XRGB;
  cfg.pitch=r.width*4;
  cfg.aspect=st.displayMode.aspect;
- waitRSXIdle(ctx);\n if(videoConfigure(0,&cfg,NULL,0)!=0)goto fail;
+ waitRSXIdle(ctx);
+ if(videoConfigure(0,&cfg,NULL,0)!=0)goto fail;
  if(videoGetState(0,0,&st)!=0)goto fail;
  gcmSetFlipMode(GCM_FLIP_VSYNC);
  pitch=r.width*4;
