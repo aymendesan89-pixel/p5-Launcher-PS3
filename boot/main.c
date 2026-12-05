@@ -1,43 +1,53 @@
 #include <ppu-lv2.h>
-#include <stdio.h>
 #include <unistd.h>
-#include <sys/process.h>
-#include <sysmodule/sysmodule.h>
-#include <sysutil/sysutil.h>
 #include <sysutil/msg.h>
+#include <sysutil/sysutil.h>
 
-SYS_PROCESS_PARAM(1001, 0x100000);
+/*
+ * Keep this diagnostic intentionally close to the upstream PSL1GHT
+ * msgdialog sample: SYSUTIL callbacks are registered before opening
+ * the dialog, and no manual sysModuleLoad call is made.
+ */
+static volatile int dialog_finished = 0;
+static volatile int exit_requested = 0;
 
-static volatile int finished = 0;
-static void on_dialog(msgButton button, void *userdata) {
+static void dialog_callback(msgButton button, void *userdata) {
     (void)button;
     (void)userdata;
-    finished = 1;
+    dialog_finished = 1;
+}
+
+static void system_callback(u64 status, u64 param, void *userdata) {
+    (void)param;
+    (void)userdata;
+    if (status == SYSUTIL_EXIT_GAME)
+        exit_requested = 1;
 }
 
 int main(int argc, char **argv) {
     int rc;
+    msgType type = (msgType)(MSG_DIALOG_NORMAL | MSG_DIALOG_BTN_OK);
     (void)argc;
     (void)argv;
 
-    rc = sysModuleLoad(SYSMODULE_SYSUTIL);
-    if (rc != SYSMODULE_OK && rc != SYSMODULE_ERR_DUPLICATE)
+    rc = sysUtilRegisterCallback(SYSUTIL_EVENT_SLOT0, system_callback, NULL);
+    if (rc != SYSUTIL_OK)
         return 10;
 
-    msgType type = (msgType)(MSG_DIALOG_NORMAL | MSG_DIALOG_BTN_OK);
     rc = msgDialogOpen2(type,
-        "BOOT TEST OK. SYSUTIL loaded and the PS3 application reached the system dialog.",
-        on_dialog, NULL, NULL);
+        "BOOT TEST OK. PSL1GHT SYSUTIL dialog is running.",
+        dialog_callback, NULL, NULL);
     if (rc != 0) {
-        sysModuleUnload(SYSMODULE_SYSUTIL);
+        sysUtilUnregisterCallback(SYSUTIL_EVENT_SLOT0);
         return 20;
     }
 
-    while (!finished) {
+    while (!dialog_finished && !exit_requested) {
         sysUtilCheckCallback();
         usleep(10000);
     }
+
     msgDialogAbort();
-    sysModuleUnload(SYSMODULE_SYSUTIL);
+    sysUtilUnregisterCallback(SYSUTIL_EVENT_SLOT0);
     return 0;
 }

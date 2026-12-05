@@ -35,7 +35,8 @@ jobs:
       - name: Get PSL1GHT headers and build rules
         run: |
           set -euo pipefail
-          git clone --depth 1 https://github.com/ps3dev/PSL1GHT.git "$GITHUB_WORKSPACE/PSL1GHT"
+          git clone https://github.com/ps3dev/PSL1GHT.git "$GITHUB_WORKSPACE/PSL1GHT"
+          git -C "$GITHUB_WORKSPACE/PSL1GHT" checkout dd4e8c9be744e3273d665c393fa6d97a87402e2e
 
       - name: Build and install PSL1GHT SDK libraries
         working-directory: PSL1GHT
@@ -89,6 +90,11 @@ jobs:
           make clean
           make
           make pkg
+          test -s boot-test.elf
+          test -s boot-test.self
+          test -s boot-test.pkg
+          test "$(od -An -tx1 -N4 boot-test.pkg | tr -d " \\n")" = "7f504b47"
+          readelf -h boot-test.elf | grep -q "PowerPC64"
 
       - name: Upload build outputs
         uses: actions/upload-artifact@v4

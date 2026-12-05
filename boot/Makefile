@@ -9,12 +9,14 @@ BUILD := build
 SOURCE := .
 INCLUDE :=
 DATA :=
-LIBS := -lsysutil -lsysmodule -llv2
+LIBS := -lsysutil -lrt -llv2
+LIBPATHS += $(LIBPSL1GHT_LIB)
 TITLE := PS3 Boot Test
 APPID := RSM000002
 CONTENTID := UP0001-$(APPID)_00-0000000000000000
 ICON0 := ../native/ICON0.PNG
 CFLAGS += -O2 -Wall -std=gnu99 -mcpu=cell $(MACHDEP) $(LIBPSL1GHT_INC)
+LDFLAGS += $(MACHDEP) -Wl,-Map,$(notdir $@).map
 LDFLAGS += $(MACHDEP)
 
 ifneq ($(BUILD),$(notdir $(CURDIR)))
