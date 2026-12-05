@@ -6,7 +6,10 @@
 #include <stdint.h>
 #include <sysutil/sysutil.h>
 #include <sysutil/msg.h>
+#include <sys/process.h>
 #include <stdio.h>
+
+SYS_PROCESS_PARAM(1001, 0x100000);
 
 static volatile int diag_done = 0;
 static void diag_callback(msgButton button, void *userdata) {
