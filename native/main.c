@@ -330,9 +330,9 @@ static void dashboard(FB*b){
  if(scale<1)scale=1;
  int header_x=w*46/1920,header_y=h*26/1080;
  int navw=w*1000/1920,navh=h*52/1080,navx=(w-navw)/2,navy=h*105/1080;
- int cardw=w*192/1920,cardh=h*445/1080,selw=w*238/1920,selh=h*485/1080;
+ int cardw=w*192/1920,cardh=h*400/1080,selw=w*238/1920,selh=h*440/1080;
  int gap=w*22/1920,total=cardw*4+selw+gap*4,startx=(w-total)/2;
- int card_y=h*55/100;
+ int card_y=h*52/100;
  const char*nav[5]={"HOME","GAMES","LIBRARY","USERS","SETTINGS"};
  const char*names[5]={"GAMES","LIBRARY","USERS","SETTINGS","PLAYSTATION"};
  const char*subs[5]={"PLAY YOUR GAMES","GAMES AND APPS","CHOOSE PROFILE","CUSTOMIZE","PLAYSTATION STORE"};
