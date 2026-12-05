@@ -13,14 +13,14 @@ BUILD := build
 SOURCE := .
 INCLUDE := $(RSXKIT_DIR)/include
 DATA :=
-LIBS := $(RSXKIT_DIR)/build/librsxkit.a -lrsx -lgcm_sys -lsysutil -lio -llv2 -lrt -lm
-LIBPATHS += $(LIBPSL1GHT_LIB)
+LIBS := $(RSXKIT_DIR)/build/librsxkit.a -lcurl -lmbedtls -lmbedx509 -lmbedcrypto -lnet -lsysmodule -lrsx -lgcm_sys -lsysutil -lio -llv2 -lrt -lm
+LIBPATHS += $(LIBPSL1GHT_LIB) -L$(PS3DEV)/portlibs/ppu/lib
 
 TITLE := PS5 Style Launcher RSX
 APPID := P5L000002
 CONTENTID := UP0001-$(APPID)_00-0000000000000000
 
-CFLAGS += -O2 -Wall -std=gnu99 -mcpu=cell $(MACHDEP) $(LIBPSL1GHT_INC) -I$(RSXKIT_DIR)/include
+CFLAGS += -O2 -Wall -std=gnu99 -mcpu=cell $(MACHDEP) $(LIBPSL1GHT_INC) -I$(RSXKIT_DIR)/include -I$(PS3DEV)/portlibs/ppu/include
 LDFLAGS += $(MACHDEP)
 CXXFLAGS += -O2 -Wall -mcpu=cell $(MACHDEP)
 
