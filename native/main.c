@@ -433,7 +433,7 @@ static void page(FB*b){
  else label(b,left,h-112,"STORE LINKS NOT IMPLEMENTED",1,0x00E0B8A0);
 }
 int main(int argc,char**argv){
- int cur=0,i,init_error=0,pad_ready,rsx_healthy=1;uint32_t previous=0;unsigned int up_hold=0,down_hold=0,left_hold=0,right_hold=0;(void)argc;(void)argv;
+ int cur=0,i,init_error=0,pad_ready,rsx_healthy=1;uint32_t previous=0,pad_buttons=0;unsigned int up_hold=0,down_hold=0,left_hold=0,right_hold=0;(void)argc;(void)argv;
  if(sysUtilRegisterCallback(SYSUTIL_EVENT_SLOT0,callback,NULL)!=SYSUTIL_OK) return 31;
  if(video_init(&init_error)!=0){sysUtilUnregisterCallback(SYSUTIL_EVENT_SLOT0);return 40+(init_error?init_error:99);}
  /* Controller initialization is optional: never quit to XMB just because
@@ -448,15 +448,22 @@ int main(int argc,char**argv){
   if(pad_ready && ioPadGetInfo2(&info)==0)for(i=0;i<MAX_PORT_NUM;i++)if(info.port_status[i]&1u){
    padData d;
    if(ioPadGetData(i,&d)==0){
-    uint32_t buttons=0,pressed;
-    if(d.BTN_UP)buttons|=1u;
-    if(d.BTN_DOWN)buttons|=2u;
-    if(d.BTN_CROSS)buttons|=4u;
-    if(d.BTN_CIRCLE)buttons|=8u;
-    if(d.BTN_LEFT)buttons|=16u;
-    if(d.BTN_RIGHT)buttons|=32u;
-    if(d.BTN_START)buttons|=64u;
-    if(d.BTN_SELECT)buttons|=128u;
+    uint32_t buttons=pad_buttons,pressed;
+    /* PSL1GHT ioPadGetData only supplies a new snapshot when input changes.
+       A zero-length packet means "no change", not "all buttons released".
+       Keep the last snapshot so held directions can repeat reliably. */
+    if(d.len>0){
+     buttons=0;
+     if(d.BTN_UP)buttons|=1u;
+     if(d.BTN_DOWN)buttons|=2u;
+     if(d.BTN_CROSS)buttons|=4u;
+     if(d.BTN_CIRCLE)buttons|=8u;
+     if(d.BTN_LEFT)buttons|=16u;
+     if(d.BTN_RIGHT)buttons|=32u;
+     if(d.BTN_START)buttons|=64u;
+     if(d.BTN_SELECT)buttons|=128u;
+     pad_buttons=buttons;
+    }
     /* D-pad repeats while held: immediate move, then 300 ms delay and 100 ms repeat at 60 Hz. */
     pressed=(buttons&12u)&~previous;
     if(buttons&1u){up_hold++;if(up_hold==1u||(up_hold>=18u&&((up_hold-18u)%6u)==0u))pressed|=1u;}else up_hold=0;
