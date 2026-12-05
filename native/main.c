@@ -48,19 +48,7 @@ static void show_startup_checkpoint(int stage){
 }
 
 #define GCM_LABEL_INDEX 255
-static void waitFinish(gcmContextData *context, uint32_t labelValue){
- rsxSetWriteBackendLabel(context,GCM_LABEL_INDEX,labelValue);
- rsxFlushBuffer(context);
- while(*(volatile uint32_t*)gcmGetLabelAddress(GCM_LABEL_INDEX)!=labelValue)
-  usleep(30);
-}
-static void waitRSXIdle(gcmContextData *context){
- uint32_t labelValue=1;
- rsxSetWriteBackendLabel(context,GCM_LABEL_INDEX,labelValue);
- rsxSetWaitLabel(context,GCM_LABEL_INDEX,labelValue);
- labelValue++;
- waitFinish(context,labelValue);
-}
+
 static int selected=0, screen=0, page_selected=0;
 static uint32_t pitch;
 
@@ -86,7 +74,6 @@ static int video_init(int *error_code){
  cfg.format=VIDEO_BUFFER_FORMAT_XRGB;
  cfg.pitch=r.width*4;
  cfg.aspect=st.displayMode.aspect;
- waitRSXIdle(ctx);
  if(videoConfigure(0,&cfg,NULL,0)!=0){if(error_code)*error_code=5;goto fail;}
  if(videoGetState(0,0,&st)!=0){if(error_code)*error_code=6;goto fail;}
  gcmSetFlipMode(GCM_FLIP_VSYNC);
