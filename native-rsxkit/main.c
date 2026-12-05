@@ -122,15 +122,15 @@ static void avatar_draw(float cx,float cy,float r,int id,int active){
     if(active){ring(cx,cy,r+10,3.5f,0xD5F5FFFFu);ring(cx,cy,r+18,1.5f,0x6CBFFFFFu);}
 }
 static void profiles(void){
-    int i;float start= W*.5f-(float)(user_count+1)*145.0f+70.0f;
+    int i;float start=(W-(float)user_count*190.0f)*0.5f;
     background((float)frame_no/60.0f);
     centered(150,"WHO'S USING TODAY?",2.5f,0xF7FAFFFFu);
     centered(205,"CHOOSE A PROFILE OR ADD A NEW USER",1.1f,0xA9CFFFFFu);
     for(i=0;i<user_count;i++){
-        float x=start+(float)i*145.0f;avatar_draw(x,490,67,users[i].avatar,i==selected);
+        float x=start+(float)i*190.0f;avatar_draw(x,490,67,users[i].avatar,i==selected);
         rsxkit_ui_text(x-55,590,users[i].name,1.1f,i==selected?0xFFFFFFFFu:0xC2D8F2FFu,14);
     }
-    {float x=start+(float)user_count*145.0f;circle(x,490,67,0x10264AFFu);ring(x,490,70,3,0x73C9FFFFu);
+    {float x=start+(float)user_count*190.0f;circle(x,490,67,0x10264AFFu);ring(x,490,70,3,0x73C9FFFFu);
      rect(x-4,454,8,72,0xF1FAFFFFu);rect(x-36,486,72,8,0xF1FAFFFFu);
      rsxkit_ui_text(x-34,590,"ADD +",1.15f,0xEAF7FFFFu,0);}
     centered(850,"LEFT / RIGHT  MOVE     X  SELECT     O  BACK",1.0f,0xB9D5F4FFu);
