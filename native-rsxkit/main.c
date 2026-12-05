@@ -44,6 +44,7 @@ static int translator_target=0;
 static int translator_osk_open=0;
 static int translator_font_ready=0;
 static int translator_arabic_glyphs=0;
+static char translator_display_output[2048]="";
 static const char *translator_lang_names[]={"Arabic","English","French","Spanish","German","Italian","Turkish","Russian","Portuguese","Chinese","Japanese","Korean"};
 static const char *translator_lang_codes[]={"ar","en","fr","es","de","it","tr","ru","pt","zh-CN","ja","ko"};
 #define TRANSLATOR_LANG_COUNT 12
@@ -117,10 +118,16 @@ static void translator_run(void){
     snprintf(translator_status,sizeof(translator_status),"Connecting securely...");
     translator_output[0]=0;
     if(translator_translate(translator_input,translator_lang_codes[translator_target],
-                            translator_output,sizeof(translator_output))==0)
+                            translator_output,sizeof(translator_output))==0){
+        if(translator_target==0)
+            translator_make_display_text(translator_output,translator_display_output,sizeof(translator_display_output));
+        else
+            snprintf(translator_display_output,sizeof(translator_display_output),"%s",translator_output);
         snprintf(translator_status,sizeof(translator_status),"Translation complete");
-    else
+    }else{
+        translator_display_output[0]=0;
         snprintf(translator_status,sizeof(translator_status),"%s",translator_last_error());
+    }
 }
 static void read_pads(uint32_t *pressed){
     padInfo2 info; uint32_t b=0; int i; *pressed=0;
@@ -254,6 +261,135 @@ static void library_screen(void){
     rsxkit_ui_text(650,1030,"D-PAD: MOVE    X: PLAY    O: HOME",0.72f,0x9EDBFFFFu,40);
 }
 
+
+typedef struct {
+    uint32_t cp, isolated, final_form, initial_form, medial_form;
+    uint8_t joins_previous, joins_next;
+} ArabicForm;
+
+static const ArabicForm arabic_forms[] = {
+    {0x0621,0xFE80,0,0,0,0,0},
+    {0x0622,0xFE81,0xFE82,0,0,1,0},
+    {0x0623,0xFE83,0xFE84,0,0,1,0},
+    {0x0624,0xFE85,0xFE86,0,0,1,0},
+    {0x0625,0xFE87,0xFE88,0,0,1,0},
+    {0x0626,0xFE89,0xFE8A,0xFE8B,0xFE8C,1,1},
+    {0x0627,0xFE8D,0xFE8E,0,0,1,0},
+    {0x0628,0xFE8F,0xFE90,0xFE91,0xFE92,1,1},
+    {0x0629,0xFE93,0xFE94,0,0,1,0},
+    {0x062A,0xFE95,0xFE96,0xFE97,0xFE98,1,1},
+    {0x062B,0xFE99,0xFE9A,0xFE9B,0xFE9C,1,1},
+    {0x062C,0xFE9D,0xFE9E,0xFE9F,0xFEA0,1,1},
+    {0x062D,0xFEA1,0xFEA2,0xFEA3,0xFEA4,1,1},
+    {0x062E,0xFEA5,0xFEA6,0xFEA7,0xFEA8,1,1},
+    {0x062F,0xFEA9,0xFEAA,0,0,1,0},
+    {0x0630,0xFEAB,0xFEAC,0,0,1,0},
+    {0x0631,0xFEAD,0xFEAE,0,0,1,0},
+    {0x0632,0xFEAF,0xFEB0,0,0,1,0},
+    {0x0633,0xFEB1,0xFEB2,0xFEB3,0xFEB4,1,1},
+    {0x0634,0xFEB5,0xFEB6,0xFEB7,0xFEB8,1,1},
+    {0x0635,0xFEB9,0xFEBA,0xFEBB,0xFEBC,1,1},
+    {0x0636,0xFEBD,0xFEBE,0xFEBF,0xFEC0,1,1},
+    {0x0637,0xFEC1,0xFEC2,0xFEC3,0xFEC4,1,1},
+    {0x0638,0xFEC5,0xFEC6,0xFEC7,0xFEC8,1,1},
+    {0x0639,0xFEC9,0xFECA,0xFECB,0xFECC,1,1},
+    {0x063A,0xFECD,0xFECE,0xFECF,0xFED0,1,1},
+    {0x0640,0x0640,0x0640,0x0640,0x0640,1,1},
+    {0x0641,0xFED1,0xFED2,0xFED3,0xFED4,1,1},
+    {0x0642,0xFED5,0xFED6,0xFED7,0xFED8,1,1},
+    {0x0643,0xFED9,0xFEDA,0xFEDB,0xFEDC,1,1},
+    {0x0644,0xFEDD,0xFEDE,0xFEDF,0xFEE0,1,1},
+    {0x0645,0xFEE1,0xFEE2,0xFEE3,0xFEE4,1,1},
+    {0x0646,0xFEE5,0xFEE6,0xFEE7,0xFEE8,1,1},
+    {0x0647,0xFEE9,0xFEEA,0xFEEB,0xFEEC,1,1},
+    {0x0648,0xFEED,0xFEEE,0,0,1,0},
+    {0x0649,0xFEEF,0xFEF0,0,0,1,0},
+    {0x064A,0xFEF1,0xFEF2,0xFEF3,0xFEF4,1,1}
+};
+
+static const ArabicForm *arabic_form(uint32_t cp){
+    size_t i;
+    for(i=0;i<sizeof(arabic_forms)/sizeof(arabic_forms[0]);i++)
+        if(arabic_forms[i].cp==cp)return &arabic_forms[i];
+    return NULL;
+}
+static int utf8_next(const char **p,uint32_t *cp){
+    const unsigned char *s=(const unsigned char *)*p;
+    if(!*s)return 0;
+    if(s[0]<0x80){*cp=s[0];*p+=1;return 1;}
+    if(s[0]>=0xC2&&s[0]<=0xDF&&s[1]){
+        *cp=((uint32_t)(s[0]&0x1F)<<6)|(s[1]&0x3F);*p+=2;return 1;
+    }
+    if(s[0]>=0xE0&&s[0]<=0xEF&&s[1]&&s[2]){
+        *cp=((uint32_t)(s[0]&0x0F)<<12)|((uint32_t)(s[1]&0x3F)<<6)|(s[2]&0x3F);*p+=3;return 1;
+    }
+    if(s[0]>=0xF0&&s[0]<=0xF4&&s[1]&&s[2]&&s[3]){
+        *cp=((uint32_t)(s[0]&7)<<18)|((uint32_t)(s[1]&0x3F)<<12)|((uint32_t)(s[2]&0x3F)<<6)|(s[3]&0x3F);*p+=4;return 1;
+    }
+    *cp=0xFFFD;*p+=1;return 1;
+}
+static int utf8_put(char *out,size_t cap,size_t *used,uint32_t cp){
+    unsigned char b[4];size_t n;
+    if(cp<0x80){b[0]=(unsigned char)cp;n=1;}
+    else if(cp<0x800){b[0]=(unsigned char)(0xC0|(cp>>6));b[1]=(unsigned char)(0x80|(cp&63));n=2;}
+    else if(cp<0x10000){b[0]=(unsigned char)(0xE0|(cp>>12));b[1]=(unsigned char)(0x80|((cp>>6)&63));b[2]=(unsigned char)(0x80|(cp&63));n=3;}
+    else{b[0]=(unsigned char)(0xF0|(cp>>18));b[1]=(unsigned char)(0x80|((cp>>12)&63));b[2]=(unsigned char)(0x80|((cp>>6)&63));b[3]=(unsigned char)(0x80|(cp&63));n=4;}
+    if(*used+n>=cap)return 0;
+    memcpy(out+*used,b,n);*used+=n;out[*used]=0;return 1;
+}
+static int rtl_codepoint(uint32_t cp){
+    return (cp>=0x0600&&cp<=0x06FF)||(cp>=0x0750&&cp<=0x077F)||
+           (cp>=0xFB50&&cp<=0xFDFF)||(cp>=0xFE70&&cp<=0xFEFF);
+}
+static int whitespace_codepoint(uint32_t cp){
+    return cp==0x20||cp==0x09||cp==0x0A||cp==0x0D;
+}
+static void shape_arabic_run(uint32_t *cp,size_t begin,size_t end){
+    size_t i;
+    for(i=begin;i<end;i++){
+        const ArabicForm *cur=arabic_form(cp[i]);
+        const ArabicForm *prev=(i>begin)?arabic_form(cp[i-1]):NULL;
+        const ArabicForm *next=(i+1<end)?arabic_form(cp[i+1]):NULL;
+        int joins_prev=cur&&prev&&cur->joins_previous&&prev->joins_next;
+        int joins_next=cur&&next&&cur->joins_next&&next->joins_previous;
+        if(!cur)continue;
+        if(joins_prev&&joins_next&&cur->medial_form)cp[i]=cur->medial_form;
+        else if(joins_prev&&cur->final_form)cp[i]=cur->final_form;
+        else if(joins_next&&cur->initial_form)cp[i]=cur->initial_form;
+        else cp[i]=cur->isolated;
+    }
+}
+static void translator_make_display_text(const char *src,char *dst,size_t cap){
+    uint32_t cp[700];
+    size_t count=0,used=0,start,end,i;
+    const char *p=src;
+    dst[0]=0;
+    while(*p&&count<700)utf8_next(&p,&cp[count++]);
+    end=count;
+    while(end>0){
+        int kind;
+        size_t token_end;
+        uint32_t ch=cp[end-1];
+        kind=whitespace_codepoint(ch)?2:(rtl_codepoint(ch)&&!(ch>=0x0660&&ch<=0x0669)?1:0);
+        start=end-1;
+        while(start>0){
+            uint32_t q=cp[start-1];
+            int qkind=whitespace_codepoint(q)?2:(rtl_codepoint(q)&&!(q>=0x0660&&q<=0x0669)?1:0);
+            if(qkind!=kind)break;
+            start--;
+        }
+        token_end=end;
+        if(kind==1){
+            shape_arabic_run(cp,start,token_end);
+            for(i=token_end;i>start;i--)
+                if(!utf8_put(dst,cap,&used,cp[i-1]))return;
+        }else{
+            for(i=start;i<token_end;i++)
+                if(!utf8_put(dst,cap,&used,cp[i]))return;
+        }
+        end=start;
+    }
+}
 static void settings_screen(void){
     background();
     centered(170,"PS3 SYSTEM SETTINGS",2.3f,0xFFFFFFFFu);
@@ -281,10 +417,19 @@ static void translation_screen(void){
     rsxkit_ui_rect(220,500,1480,285,0x020817E8u);
     rsxkit_ui_rect(220,500,1480,3,0x55B8FFFFu);
     rsxkit_ui_text(250,520,"TRANSLATION RESULT",0.9f,0x8EDBFFFFu,32);
-    if(translator_output[0]){
-        y=rsxkit_ui_text_wrap(translator_output,1.0f,1390.0f,NULL);
-        (void)y;
-        rsxkit_ui_text_fit(250,570,translator_output,1.15f,0xFFFFFFFFu,1390.0f);
+    if(translator_display_output[0]){
+        const char *line=translator_display_output;
+        int row;
+        for(row=0;row<4&&line&&*line;row++){
+            const char *next=NULL;
+            size_t bytes=rsxkit_ui_text_wrap(line,1.0f,1390.0f,&next);
+            char linebuf[512];
+            if(bytes>=sizeof(linebuf))bytes=sizeof(linebuf)-1;
+            memcpy(linebuf,line,bytes);linebuf[bytes]=0;
+            rsxkit_ui_text(250,570.0f+(float)row*43.0f,linebuf,1.0f,0xFFFFFFFFu,0);
+            if(!next||next<=line)break;
+            line=next;
+        }
     }else{
         rsxkit_ui_text(250,575,"Your translated text will appear here.",1.0f,0xBBD8FFFFu,64);
     }
