@@ -110,21 +110,56 @@ static void header(FB*b,const char*name){
  box(b,left,top+34,b->w-left*2,2,0x0030405A);
  label(b,left,b->h-58,"CIRCLE BACK",1,0x0096A0B5);
 }
+static void tile_art(FB*b,int x,int y,int size,int kind,int active){
+ uint32_t accent=active?0x006C8CFF:0x00445B83;
+ int mid=x+size/2, top=y+size/2;
+ if(kind==0){
+  box(b,mid-size/5,top-size/5,size*2/5,size*2/5,accent);
+  box(b,mid-size/8,top-size/8,size/4,size/4,0x00DCE8FF);
+  box(b,mid-size/3,top+size/4,size*2/3,3,accent);
+ }else if(kind==1){
+  box(b,mid-size/3,top-size/4,size*2/3,size/2,accent);
+  box(b,mid-size/4,top-size/6,size/2,size/3,0x00DCE8FF);
+  box(b,mid-size/3,top+size/3,size*2/3,3,accent);
+ }else if(kind==2){
+  box(b,mid-size/4,top-size/3,size/2,size*2/3,accent);
+  box(b,mid-size/6,top-size/4,size/3,size/3,0x00DCE8FF);
+  box(b,mid-size/6,top+size/6,size/3,3,0x00070B18);
+ }else{
+  box(b,mid-size/3,top-size/3,size*2/3,size*2/3,accent);
+  box(b,mid-size/5,top-size/5,size*2/5,size*2/5,0x00DCE8FF);
+  box(b,mid-2,top-size/3,4,size*2/3,0x00070B18);
+  box(b,mid-size/3,top-2,size*2/3,4,0x00070B18);
+ }
+}
 static void dashboard(FB*b){
- int w=b->w,h=b->h,left=w/12,top=h/8,cw=w/5,ch=h/5,gap=w/40,i;
+ int w=b->w,h=b->h,left=w/12,top=h/8,cw=w/5,ch=h/4,gap=w/40,i;
  const char*names[4]={"GAMES","LIBRARY","USERS","SETTINGS"};
  background(b);
+ /* Soft geometric bands keep the UI lightweight for the PS3 RSX. */
+ box(b,left,top+72,w-left*2,h/7,0x00101D38);
+ box(b,left,top+72,5,h/7,0x006C8CFF);
  label(b,left+28,top/2,"PLAYSTATION",3,0x00F4F6FF);
  label(b,left+28,top/2+32,"WELCOME BACK",1,0x0096A0B5);
+ label(b,w-left-150,top/2+8,"PS3 SYSTEM",1,0x0096A0B5);
+ label(b,left+28,top+104,"WHAT DO YOU WANT TO PLAY",2,0x00DCE8FF);
  for(i=0;i<4;i++){
-  int x=left+i*(cw+gap),y=h/2-ch/2;
-  box(b,x,y,cw,ch,i==selected?0x00243C72:0x00131E35);
+  int x=left+i*(cw+gap),y=h/2-ch/2+36;
+  uint32_t panel=i==selected?0x00243C72:0x00131E35;
+  box(b,x+5,y+7,cw,ch,0x00030710);
+  box(b,x,y,cw,ch,panel);
   box(b,x,y,cw,5,i==selected?0x006C8CFF:0x0030405A);
-  label(b,x+16,y+ch/2-5,names[i],2,i==selected?0x00FFFFFF:0x0096A0B5);
-  if(i==selected)box(b,x,y+ch+10,cw,4,0x006C8CFF);
+  tile_art(b,x+cw/2-ch/2,y+18,ch-36,i,i==selected);
+  label(b,x+16,y+ch-32,names[i],2,i==selected?0x00FFFFFF:0x0096A0B5);
+  if(i==selected){
+   box(b,x,y+ch+12,cw,4,0x006C8CFF);
+   box(b,x,y+ch+20,32,2,0x00DCE8FF);
+  }
  }
- label(b,left+28,h-70,"UP DOWN CROSS OPEN",1,0x0096A0B5);
- label(b,w-190,h-70,"CIRCLE EXIT",1,0x00FFFFFF);
+ box(b,left,h-88,w-left*2,1,0x0030405A);
+ label(b,left+8,h-65,"ARROWS MOVE",1,0x0096A0B5);
+ label(b,left+190,h-65,"CROSS OPEN",1,0x0096A0B5);
+ label(b,w-190,h-65,"CIRCLE BACK",1,0x00FFFFFF);
 }
 static void page(FB*b){
  int w=b->w,h=b->h,left=w/12,top=h/5,i;
