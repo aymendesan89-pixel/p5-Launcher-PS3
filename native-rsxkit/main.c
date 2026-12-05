@@ -169,6 +169,17 @@ static void library_screen(void){
     rsxkit_ui_text(650,1030,"D-PAD: MOVE    X: PLAY    O: HOME",0.72f,0x9EDBFFFFu,40);
 }
 
+static void settings_screen(void){
+    background();
+    centered(170,"PS3 SYSTEM SETTINGS",2.3f,0xFFFFFFFFu);
+    centered(285,"Press the PS button on your controller to open the PS3 XMB",1.05f,0xD6E9FFFFu);
+    centered(350,"Then choose Settings > System Settings",1.15f,0x8EDBFFFFu);
+    rsxkit_ui_rect(300,445,1320,3,0x55B8FFFFu);
+    centered(520,"GAME TRANSLATION",1.8f,0xFFFFFFFFu);
+    centered(600,"Arabic auto-translation is not available in this build yet.",0.95f,0xD6E9FFFFu);
+    centered(660,"It needs on-screen text recognition and a game overlay.",0.9f,0xBBD8FFFFu);
+    centered(850,"PRESS O TO RETURN",1.0f,0x8EDBFFFFu);
+}
 static void store_unavailable_screen(void){
     background();
     centered(300,"PLAYSTATION STORE",2.4f,0xFFFFFFFFu);
@@ -262,12 +273,12 @@ int main(void){
                     sysProcessExitSpawn2(store_eboot,NULL,NULL,NULL,0,1001,SYS_PROCESS_SPAWN_STACK_SIZE_1M);
                     screen_mode=2;
                 }else screen_mode=2;
-            }else if(p&4u)frame_no++;
+            }else if((p&4u)&&selected==2)screen_mode=3;\n            else if(p&4u)frame_no++;
         }
         if(!rsxkit_frame_ready())continue;
         rsxkit_frame_begin(0x020817u);
         rsxkit_ui_begin(W,H);
-        if(welcome_screen)splash();else if(screen_mode==1)library_screen();else if(screen_mode==2)store_unavailable_screen();else home();
+        if(welcome_screen)splash();else if(screen_mode==1)library_screen();else if(screen_mode==2)store_unavailable_screen();else if(screen_mode==3)settings_screen();else home();
         rsxkit_ui_end();
         rsxkit_frame_end();
         frame_no++;
