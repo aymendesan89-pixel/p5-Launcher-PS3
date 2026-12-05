@@ -70,7 +70,7 @@ static void ring(float cx,float cy,float r,float thick,uint32_t c){
     int i;for(i=0;i<32;i++){float a=(float)i*6.2831853f/32.0f;float x=cx+cosf(a)*r,y=cy+sinf(a)*r;rect(x-thick,y-thick,thick*2.0f,thick*2.0f,c);}
 }
 static void background(float t){
-    int i;rsxkit_ui_gradient(0,0,W,H,0x03040BFFu,0x07132BFFu,0x09051AFFu,0x02040BFFu);
+    int i;rsxkit_ui_gradient(0,0,W,H,0x010205FFu,0x050914FFu,0x080B18FFu,0x010205FFu);
     /* Broad soft aurora ribbons. */
     for(i=0;i<2;i++){
         rsxkit_wave q;memset(&q,0,sizeof(q));q.y=650.0f+(float)i*75.0f;
@@ -85,39 +85,18 @@ static void background(float t){
         float y=fmodf(seed*11.37f+t*(9.0f+(float)(i%9)*3.0f),H);
         float z=(i%11==0)?4.0f:((i%3==0)?2.5f:1.4f);
         uint32_t c=(i%4==0)?0x82CFFFFFu:((i%4==1)?0xB49AFFFFu:0xDCEBFFFFu);
-        rect(x-z,y-z,z*2.0f,z*2.0f,c);
+        circle(x,y,z,c);
     }
-    /* 3D perspective floor grid beneath the moving aurora. */
-    for(i=0;i<9;i++){
-        float u=(float)(i+1)/9.0f;
-        float y=690.0f+u*u*390.0f;
-        rect(0,y,W,1.5f,0x2459B080u);
-    }
-    for(i=0;i<17;i++){
-        float edge=(float)i/16.0f;
-        float x0=W*0.5f+(edge-0.5f)*W*0.12f;
-        float x1=edge*W;
-        float dx=x1-x0,dy=390.0f;
-        float len=sqrtf(dx*dx+dy*dy);
-        float ang=atan2f(dy,dx);
-        int k;
-        for(k=0;k<(int)len;k+=18){
-            float px=x0+cosf(ang)*(float)k;
-            float py=690.0f+sinf(ang)*(float)k;
-            rect(px,py,2.0f,2.0f,0x285CB080u);
-        }
-    }
-    /* Large ambient light pools, built from translucent concentric rings. */
-    for(i=0;i<4;i++)ring(280.0f+(float)i*225.0f,210.0f+sinf(t*0.22f+i)*30.0f,110.0f+(float)(i%3)*28.0f,1.5f,0x142D78A0u);
+
 }
-static void centered(float y,const char*s,float scale,uint32_t color){float tw=rsxkit_ui_text_width(s,scale);rsxkit_ui_text((W-tw)*0.5f,y,s,scale,color,0);}
+static void centered(float y,const char*s,float scale,uint32_t color){float tw=rsxkit_ui_text_width(s,scale);rsxkit_ui_text((W-tw)*0.5f,y,s,scale,color,128);}
 static void logo(float cx,float cy,float r){
     circle(cx,cy,r,0x0B1834D0u);
     ring(cx,cy,r,3.5f,0x78C9FFFFu);
     ring(cx,cy,r-13.0f,1.4f,0xA58BFFFFu);
     /* stylised PlayStation mark and SONY wordmark, not a copied bitmap */
-    rsxkit_ui_text(cx-34,cy-48,"PS",5.0f,0xF4F8FFFFu,0);
-    rsxkit_ui_text(cx-48,cy+28,"SONY",1.8f,0x9EDBFFFFu,0);
+    rsxkit_ui_text(cx-34,cy-48,"PS",5.0f,0xF4F8FFFFu,8);
+    rsxkit_ui_text(cx-48,cy+28,"SONY",1.8f,0x9EDBFFFFu,12);
 }
 static void welcome(void){
     background((float)frame_no/60.0f);
