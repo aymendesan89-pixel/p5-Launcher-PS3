@@ -9,9 +9,13 @@
 #include <sys/process.h>
 #include <sys/file.h>
 #include <sysutil/sysutil.h>
+#include <sysutil/osk.h>
+#include <sys/memory.h>
 #include <sysutil/video.h>
 #include <rsxkit/rsxkit.h>
 #include <rsxkit/ui.h>
+#include <rsxkit/sysfont.h>
+#include "translator.h"
 #include "astro_wallpaper.h"
 #include "premium_atlas.h"
 
@@ -32,10 +36,91 @@ typedef struct { char name[64]; char eboot[256]; } GameEntry;
 static GameEntry games[MAX_GAMES];
 static int game_count=0, game_selected=0, game_scroll=0;
 static char library_message[96]="";
+static char translator_input[512]="";
+static char translator_output[2048]="";
+static char translator_status[128]="Press X to enter text";
+static int translator_action=0;
+static int translator_target=0;
+static int translator_osk_open=0;
+static int translator_font_ready=0;
+static int translator_arabic_glyphs=0;
+static const char *translator_lang_names[]={"Arabic","English","French","Spanish","German","Italian","Turkish","Russian","Portuguese","Chinese","Japanese","Korean"};
+static const char *translator_lang_codes[]={"ar","en","fr","es","de","it","tr","ru","pt","zh-CN","ja","ko"};
+#define TRANSLATOR_LANG_COUNT 12
+static const u16 translator_osk_message[]={'E','n','t','e','r',' ','t','e','x','t',' ','t','o',' ','t','r','a','n','s','l','a','t','e',0};
+static const u16 translator_osk_empty[]={0};
+static u16 translator_osk_buffer[512];
 
+
+static void utf16_to_utf8(const u16 *src,char *dst,size_t cap){
+    size_t used=0;
+    if(!dst||cap==0)return;
+    dst[0]=0;
+    while(src&&*src&&used+4<cap){
+        unsigned long cp=*src++;
+        unsigned char b[4];size_t n;
+        if(cp>=0xD800&&cp<=0xDBFF&&*src>=0xDC00&&*src<=0xDFFF)
+            cp=0x10000+((cp-0xD800)<<10)+(*src++-0xDC00);
+        if(cp<=0x7F){b[0]=(unsigned char)cp;n=1;}
+        else if(cp<=0x7FF){b[0]=(unsigned char)(0xC0|(cp>>6));b[1]=(unsigned char)(0x80|(cp&63));n=2;}
+        else if(cp<=0xFFFF){b[0]=(unsigned char)(0xE0|(cp>>12));b[1]=(unsigned char)(0x80|((cp>>6)&63));b[2]=(unsigned char)(0x80|(cp&63));n=3;}
+        else{b[0]=(unsigned char)(0xF0|(cp>>18));b[1]=(unsigned char)(0x80|((cp>>12)&63));b[2]=(unsigned char)(0x80|((cp>>6)&63));b[3]=(unsigned char)(0x80|(cp&63));n=4;}
+        if(used+n>=cap)break;
+        memcpy(dst+used,b,n);used+=n;dst[used]=0;
+    }
+}
 static void sysutil_cb(uint64_t s,uint64_t p,void*u){
     (void)p;(void)u;
-    if(s==SYSUTIL_EXIT_GAME)running=0;
+    if(s==SYSUTIL_EXIT_GAME){running=0;return;}
+    if(s==SYSUTIL_OSK_DONE){
+        oskCallbackReturnParam out;
+        memset(&out,0,sizeof(out));
+        out.len=512;
+        out.str=translator_osk_buffer;
+        if(oskGetInputText(&out)==0&&out.res==OSK_OK){
+            utf16_to_utf8(out.str,translator_input,sizeof(translator_input));
+            if(translator_input[0])snprintf(translator_status,sizeof(translator_status),"Text entered - choose Translate");
+            else snprintf(translator_status,sizeof(translator_status),"No text entered");
+        }else snprintf(translator_status,sizeof(translator_status),"Keyboard input was not received");
+        oskUnloadAsync(&out);
+        translator_osk_open=0;
+    }else if(s==SYSUTIL_OSK_INPUT_CANCELED){
+        snprintf(translator_status,sizeof(translator_status),"Input cancelled");
+    }else if(s==SYSUTIL_OSK_UNLOADED){
+        translator_osk_open=0;
+    }
+}
+static void translator_open_keyboard(void){
+    oskParam param;
+    oskInputFieldInfo field;
+    memset(&param,0,sizeof(param));
+    memset(&field,0,sizeof(field));
+    param.allowedPanels=OSK_PANEL_TYPE_DEFAULT|OSK_PANEL_TYPE_ALPHABET|OSK_PANEL_TYPE_ENGLISH|OSK_PANEL_TYPE_LATIN;
+    param.firstViewPanel=OSK_PANEL_TYPE_ENGLISH;
+    param.controlPoint.x=0.0f;
+    param.controlPoint.y=0.0f;
+    param.prohibitFlags=0;
+    field.message=(u16*)translator_osk_message;
+    field.startText=(u16*)translator_osk_empty;
+    field.maxLength=500;
+    oskSetKeyLayoutOption(OSK_FULLKEY_PANEL);
+    if(oskLoadAsync((sys_mem_container_t)-1,&param,&field)==0)
+        translator_osk_open=1;
+    else
+        snprintf(translator_status,sizeof(translator_status),"Could not open PS3 keyboard");
+}
+static void translator_run(void){
+    if(!translator_input[0]){
+        snprintf(translator_status,sizeof(translator_status),"Enter text before translating");
+        return;
+    }
+    snprintf(translator_status,sizeof(translator_status),"Connecting securely...");
+    translator_output[0]=0;
+    if(translator_translate(translator_input,translator_lang_codes[translator_target],
+                            translator_output,sizeof(translator_output))==0)
+        snprintf(translator_status,sizeof(translator_status),"Translation complete");
+    else
+        snprintf(translator_status,sizeof(translator_status),"%s",translator_last_error());
 }
 static void read_pads(uint32_t *pressed){
     padInfo2 info; uint32_t b=0; int i; *pressed=0;
@@ -181,16 +266,45 @@ static void settings_screen(void){
     centered(850,"PRESS O TO RETURN",1.0f,0x8EDBFFFFu);
 }
 static void translation_screen(void){
+    float y=0;
     background();
-    centered(135,"ARABIC GAME TRANSLATION",2.2f,0xFFFFFFFFu);
-    centered(215,"SUBTITLE OVERLAY PREVIEW",1.0f,0x8EDBFFFFu);
-    rsxkit_ui_rect(260,610,1400,150,0x020817E8u);
-    rsxkit_ui_rect(260,610,1400,3,0x55B8FFFFu);
-    rsxkit_ui_rect(260,757,1400,3,0x55B8FFFFu);
-    centered(660,"[ Arabic subtitle preview - not connected to game audio/video ]",0.82f,0xD6E9FFFFu);
-    arabic_part(0,455,320,48,600,690,720,58);
-    centered(825,"CAPTURE DEVICE + OCR + TRANSLATION SERVICE REQUIRED",0.78f,0xBBD8FFFFu);
-    centered(890,"PRESS O TO RETURN",0.95f,0x8EDBFFFFu);
+    centered(65,"PS3 ONLINE TRANSLATOR",2.2f,0xFFFFFFFFu);
+    centered(122,"AUTODETECT SOURCE LANGUAGE",0.95f,0x8EDBFFFFu);
+    rsxkit_ui_rect(220,190,1480,175,0x07152CE8u);
+    rsxkit_ui_text(250,210,"INPUT TEXT",0.9f,0x8EDBFFFFu,24);
+    if(translator_input[0])rsxkit_ui_text_fit(250,258,translator_input,1.05f,0xFFFFFFFFu,1400);
+    else rsxkit_ui_text(250,258,"No text entered - press X on Enter Text",1.0f,0xBBD8FFFFu,60);
+    rsxkit_ui_rect(220,390,1480,92,0x07152CE8u);
+    rsxkit_ui_text(250,410,"TARGET LANGUAGE",0.8f,0x8EDBFFFFu,24);
+    rsxkit_ui_text(720,410,translator_lang_names[translator_target],1.25f,0xFFFFFFFFu,32);
+    rsxkit_ui_text(1100,414,"LEFT / RIGHT TO CHANGE",0.72f,0xBBD8FFFFu,32);
+    rsxkit_ui_rect(220,500,1480,285,0x020817E8u);
+    rsxkit_ui_rect(220,500,1480,3,0x55B8FFFFu);
+    rsxkit_ui_text(250,520,"TRANSLATION RESULT",0.9f,0x8EDBFFFFu,32);
+    if(translator_output[0]){
+        y=rsxkit_ui_text_wrap(translator_output,1.0f,1390.0f,NULL);
+        (void)y;
+        rsxkit_ui_text_fit(250,570,translator_output,1.15f,0xFFFFFFFFu,1390.0f);
+    }else{
+        rsxkit_ui_text(250,575,"Your translated text will appear here.",1.0f,0xBBD8FFFFu,64);
+    }
+    {
+        const char *labels[3]={"ENTER TEXT","CHANGE TARGET","TRANSLATE"};
+        int i;
+        for(i=0;i<3;i++){
+            float x=270.0f+(float)i*500.0f;
+            uint32_t col=(translator_action==i)?0x1768BBDCu:0x07152CE8u;
+            rsxkit_ui_rect(x,825,420,76,col);
+            if(translator_action==i)rsxkit_ui_rect(x,825,420,4,0x8EDBFFFFu);
+            rsxkit_ui_text(x+28,850,labels[i],0.95f,0xFFFFFFFFu,32);
+        }
+    }
+    rsxkit_ui_text_fit(250,930,translator_status,0.85f,0xBBD8FFFFu,1400.0f);
+    centered(1015,"D-PAD: SELECT   LEFT/RIGHT: TARGET   X: OPEN / RUN   O: BACK",0.75f,0x8EDBFFFFu);
+    if(!translator_font_ready)
+        centered(1050,"SYSTEM FONT UNAVAILABLE - EXTENDED CHARACTERS MAY NOT DISPLAY",0.65f,0xFFCC88FFu);
+    else if(!translator_arabic_glyphs)
+        centered(1050,"ARABIC GLYPHS NOT CONFIRMED BY SYSTEM FONT",0.65f,0xFFCC88FFu);
 }
 static void store_unavailable_screen(void){
     background();
@@ -247,6 +361,11 @@ int main(void){
     if(rc!=RSXKIT_OK){ioPadEnd();return 1;}
     rc=rsxkit_ui_init();
     if(rc!=RSXKIT_OK){rsxkit_shutdown();ioPadEnd();return 2;}
+    translator_font_ready=(rsxkit_sysfont_open(RSXKIT_SYSFONT_LATIN,0)==RSXKIT_OK);
+    if(translator_font_ready){
+        rsxkit_ui_font(rsxkit_sysfont_source());
+        translator_arabic_glyphs=rsxkit_sysfont_has(0x0627)&&rsxkit_sysfont_has(0xFE8D);
+    }
 
     wallpaper_ready=(rsxkit_ui_image_set(0,astro_wallpaper_rgba,
         ASTRO_WALLPAPER_WIDTH,ASTRO_WALLPAPER_HEIGHT)==RSXKIT_OK);
@@ -260,7 +379,25 @@ int main(void){
         if(welcome_screen){
             if(p&4u)welcome_screen=0;
         }else if(screen_mode==4){
-            if(p&8u)screen_mode=0;
+            if(!translator_osk_open){
+                if(p&8u)screen_mode=0;
+                if(p&1u)translator_action=(translator_action+2)%3;
+                if(p&2u)translator_action=(translator_action+1)%3;
+                if((p&16u)||(p&32u)){
+                    if(translator_action==1){
+                        if(p&16u)translator_target=(translator_target+TRANSLATOR_LANG_COUNT-1)%TRANSLATOR_LANG_COUNT;
+                        if(p&32u)translator_target=(translator_target+1)%TRANSLATOR_LANG_COUNT;
+                    }else{
+                        if(p&16u)translator_action=(translator_action+2)%3;
+                        if(p&32u)translator_action=(translator_action+1)%3;
+                    }
+                }
+                if(p&4u){
+                    if(translator_action==0)translator_open_keyboard();
+                    else if(translator_action==1)translator_target=(translator_target+1)%TRANSLATOR_LANG_COUNT;
+                    else translator_run();
+                }
+            }
         }else if(screen_mode==2){
             if(p&8u)screen_mode=0;
         }else if(screen_mode==1){
@@ -298,6 +435,11 @@ int main(void){
         rsxkit_ui_end();
         rsxkit_frame_end();
         frame_no++;
+    }
+    translator_shutdown();
+    if(translator_font_ready){
+        rsxkit_ui_font(NULL);
+        rsxkit_sysfont_close();
     }
     rsxkit_finish();
     rsxkit_shutdown();
