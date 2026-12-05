@@ -12,6 +12,7 @@
 #include <rsx/rsx.h>
 #include <math.h>
 #include <time.h>
+#include "menu.h"
 
 #define CB_SIZE 0x100000
 
@@ -23,7 +24,8 @@ static gcmContextData *ctx;
 static void *host_mem;
 static FB fb[NBUF];
 static volatile int running=1;
-static int selected=2, screen=0, page_selected=0;
+static Menu menu;
+static int screen=0, page_selected=0;
 static uint32_t pitch;
 static int flip_pending=0;
 static int quick_menu=0, quick_selected=0, music_enabled=0;
@@ -406,23 +408,23 @@ static void dashboard(FB*b){
  box(b,navx+18*scale,navy,navw-36*scale,1*scale,0x004C8FD8);
  for(i=0;i<5;i++){
   int nw=navw/5,nx=navx+i*nw;
-  if(i==selected){
+  if(i==menu.selected){
    round_box(b,nx+3*scale,navy+3*scale,nw-6*scale,navh-6*scale,10*scale+2,0xD00E56B9);
    box(b,nx+10*scale,navy+3*scale,nw-20*scale,2*scale,0x006AB8FF);
   }
-  label(b,nx+nw/2-(int)strlen(nav[i])*4*scale,navy+navh/2-4*scale,nav[i],1*scale,i==selected?0x00FFFFFF:0x00DCEBFF);
+  label(b,nx+nw/2-(int)strlen(nav[i])*4*scale,navy+navh/2-4*scale,nav[i],1*scale,i==menu.selected?0x00FFFFFF:0x00DCEBFF);
  }
  /* Five centered cards. The focused card grows and rises, as in the HTML. */
  for(j=0;j<5;j++){
   i=4-j;
   {
-   int cw=(i==selected)?selw:cardw,ch=(i==selected)?selh:cardh;
+   int cw=(i==menu.selected)?selw:cardw,ch=(i==menu.selected)?selh:cardh;
    int x=startx,k;
-   for(k=0;k<j;k++)x+=(k==4-selected?selw:cardw)+gap;
+   for(k=0;k<j;k++)x+=(k==4-menu.selected?selw:cardw)+gap;
    {
-    int y=card_y+(i==selected?-4*scale:0),rad=h*22/1080;
+    int y=card_y+(i==menu.selected?-4*scale:0),rad=h*22/1080;
     if(rad<12*scale)rad=12*scale;
-    if(i==selected){
+    if(i==menu.selected){
      /* Soft blue halo, outer rim and top highlight around the focused vertical card. */
      round_box(b,x-9*scale,y-9*scale,cw+18*scale,ch+18*scale,rad+10*scale,0x203A9FFF);
      round_box(b,x-5*scale,y-5*scale,cw+10*scale,ch+10*scale,rad+7*scale,0x503A9FFF);
@@ -430,9 +432,9 @@ static void dashboard(FB*b){
     }else{
      round_box(b,x+3*scale,y+5*scale,cw,ch,rad,0x50000000);
     }
-    round_box(b,x,y,cw,ch,rad,i==selected?0xD00E57B8:0xB0102E63);
-    box(b,x+rad,y,cw-2*rad,2*scale,i==selected?0x007CC4FF:0x385A8FC0);
-    tile_art(b,x+cw/2-cw*34/100,y+ch*20/100,cw*68/100,art_kind[i],i==selected);
+    round_box(b,x,y,cw,ch,rad,i==menu.selected?0xD00E57B8:0xB0102E63);
+    box(b,x+rad,y,cw-2*rad,2*scale,i==menu.selected?0x007CC4FF:0x385A8FC0);
+    tile_art(b,x+cw/2-cw*34/100,y+ch*20/100,cw*68/100,art_kind[i],i==menu.selected);
     label(b,x+cw/2-(int)strlen(names[i])*6*scale,y+ch*67/100,names[i],2*scale,0x00FFFFFF);
     label(b,x+cw/2-(int)strlen(subs[i])*3*scale,y+ch*77/100,subs[i],1*scale,0x00D6E9FF);
    }
@@ -473,6 +475,7 @@ int main(int argc,char**argv){
  int cur=0,i,init_error=0,pad_ready,rsx_healthy=1;uint32_t previous=0,pad_buttons=0;unsigned int up_hold=0,down_hold=0,left_hold=0,right_hold=0;(void)argc;(void)argv;
  if(sysUtilRegisterCallback(SYSUTIL_EVENT_SLOT0,callback,NULL)!=SYSUTIL_OK) return 31;
  if(video_init(&init_error)!=0){sysUtilUnregisterCallback(SYSUTIL_EVENT_SLOT0);return 40+(init_error?init_error:99);}
+ menu_init(&menu,5,2);
  /* Controller initialization is optional: never quit to XMB just because
     the pad service is unavailable. The dashboard must still be displayed. */
  pad_ready=(ioPadInit(7)==0);
@@ -523,11 +526,11 @@ int main(int argc,char**argv){
      }
      if(pressed&8u){quick_menu=0;play_nav_tone(0);}
     }else if(screen==0){
-     if(pressed&1u){selected=(selected+4)%5;play_nav_tone(0);}
-     if(pressed&2u){selected=(selected+1)%5;play_nav_tone(0);}
-     if(pressed&16u){selected=(selected+4)%5;play_nav_tone(0);}
-     if(pressed&32u){selected=(selected+1)%5;play_nav_tone(0);}
-     if(pressed&4u){screen=selected+1;page_selected=0;play_nav_tone(1);}
+     if(pressed&1u){menu_move(&menu,-1);play_nav_tone(0);}
+     if(pressed&2u){menu_move(&menu,1);play_nav_tone(0);}
+     if(pressed&16u){menu_move(&menu,-1);play_nav_tone(0);}
+     if(pressed&32u){menu_move(&menu,1);play_nav_tone(0);}
+     if(pressed&4u){screen=menu.selected+1;page_selected=0;play_nav_tone(1);}
     }else{
      if(pressed&1u){page_selected=(page_selected+2)%3;play_nav_tone(0);}
      if(pressed&2u){page_selected=(page_selected+1)%3;play_nav_tone(0);}
