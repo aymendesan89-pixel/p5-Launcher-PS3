@@ -17,7 +17,7 @@ SYS_PROCESS_PARAM(1001, 0x100000);
 #define LH 720.0f
 static volatile int running = 1;
 static int selected = 2;
-static int page = 0;
+static int page = -1; /* startup screen; X enters the launcher */
 static int page_item = 0;
 static uint32_t previous = 0;
 static unsigned frame_no = 0;
@@ -57,31 +57,34 @@ static void pads(uint32_t *pressed)
 
 static void draw_background(float t)
 {
-    rsxkit_wave wave;
+    int i;
+    /* Deep black PS5-like field with slowly drifting luminous particles. */
     rsxkit_ui_gradient(0, 0, LW, LH,
-        0x061329FFu, 0x071B38FFu, 0x0B2C55FFu, 0x102D59FFu);
-    memset(&wave, 0, sizeof(wave));
-    wave.y = 470.0f;
-    wave.depth = 210.0f;
-    wave.amp[0] = 34.0f; wave.amp[1] = 17.0f;
-    wave.freq[0] = 1.15f; wave.freq[1] = 2.3f;
-    wave.speed[0] = 0.045f; wave.speed[1] = -0.07f;
-    wave.phase = 0.12f;
-    wave.line = 2.5f;
-    wave.crest = 0x48B8FFFFu;
-    wave.sheet = 0x1764B880u;
-    rsxkit_ui_wave(&wave, t);
-    wave.y = 545.0f;
-    wave.depth = 150.0f;
-    wave.amp[0] = 22.0f; wave.amp[1] = 11.0f;
-    wave.freq[0] = 0.8f; wave.freq[1] = 1.7f;
-    wave.speed[0] = -0.035f; wave.speed[1] = 0.06f;
-    wave.phase = 0.42f;
-    wave.line = 1.5f;
-    wave.crest = 0x287FD8FFu;
-    wave.sheet = 0x124A9B70u;
-    rsxkit_ui_wave(&wave, t);
-    rsxkit_ui_rect(0, 0, LW, 2, 0x285B8AFFu);
+        0x020307FFu, 0x05070DFFu, 0x080B13FFu, 0x020307FFu);
+    for (i = 0; i < 58; ++i) {
+        float seed = (float)(i * 73 + 19);
+        float x = fmodf(seed * 17.31f, LW);
+        float base_y = fmodf(seed * 9.17f, LH);
+        float y = fmodf(base_y + t * (8.0f + (float)(i % 7) * 2.3f), LH);
+        float s = (i % 9 == 0) ? 3.0f : ((i % 3 == 0) ? 2.0f : 1.3f);
+        uint32_t color = (i % 4 == 0) ? 0x6ACBFFFFu :
+                         ((i % 4 == 1) ? 0xA7B9FFFFu :
+                         ((i % 4 == 2) ? 0xD7E8FFFFu : 0x6686CFFFu));
+        if (i % 5 == 0) color = 0x9B75FFFFu;
+        rsxkit_ui_rect(x, y, s, s, color);
+    }
+    /* Very subtle moving blue light ribbons near the lower edge. */
+    {
+        rsxkit_wave wave;
+        memset(&wave, 0, sizeof(wave));
+        wave.y = 590.0f; wave.depth = 100.0f;
+        wave.amp[0] = 10.0f; wave.amp[1] = 5.0f;
+        wave.freq[0] = 0.75f; wave.freq[1] = 1.5f;
+        wave.speed[0] = 0.025f; wave.speed[1] = -0.04f;
+        wave.phase = 0.2f; wave.line = 1.2f;
+        wave.crest = 0x2367A8AAu; wave.sheet = 0x0A1E3A35u;
+        rsxkit_ui_wave(&wave, t);
+    }
 }
 
 static void draw_header(void)
@@ -139,13 +142,15 @@ static void draw_card(int index, float x, float y, float w, float h, int active)
         "CHOOSE PROFILE", "PLAY YOUR GAMES", "ALL CONTENT",
         "SYSTEM OPTIONS", "EXIT TO XMB"
     };
-    /* layered shadow and rounded glass panel */
+    static const uint32_t top_colors[5] = {0x315D9BFAu,0x176D9CFAu,0x57409BFAu,0x287B78FAu,0x8B3C55FAu};
+    static const uint32_t low_colors[5] = {0x101F45FAu,0x0B3047FAu,0x21153FFA,0x103936FAu,0x351523FAu};
+    /* layered shadow and category-tinted glass panel */
     rounded_panel(x - 7, y + 8, w + 14, h + 12, 26.0f,
                   active ? 0x07152C90u : 0x030A1880u,
                   0x02071250u);
     rounded_panel(x, y, w, h, 23.0f,
-                  active ? 0x245C91F5u : 0x193B68E8u,
-                  active ? 0x0B244BFAu : 0x08182FF0u);
+                  active ? top_colors[index] : (top_colors[index] & 0xFFFFFFA8u),
+                  active ? low_colors[index] : (low_colors[index] & 0xFFFFFFD0u));
     rounded_panel(x + 2, y + 2, w - 4, 3, 2.0f,
                   active ? 0x9ADFFFFFu : 0x5A8DBFFFu,
                   active ? 0x2C83DFFFu : 0x244E7FFFu);
@@ -184,6 +189,17 @@ static void draw_dashboard(void)
     rsxkit_ui_text(245, 680, "X  ACCEPT", 1.05f, 0xF1F7FFFFu, 0);
     rsxkit_ui_text(405, 680, "O  BACK", 1.05f, 0xF1F7FFFFu, 0);
     rsxkit_ui_text(1050, 682, "PS5 LAUNCHER V1", 0.85f, 0xB8D2F0FFu, 0);
+}
+
+static void draw_startup(void)
+{
+    draw_background((float)frame_no / 60.0f);
+    rsxkit_ui_text(0, 235, "PS5 LAUNCHER", 3.0f, 0xF3F7FFFFu, 1);
+    rsxkit_ui_text(0, 292, "FOR PLAYSTATION 3", 1.35f, 0x8FCBFFFFu, 1);
+    rounded_panel(410, 390, 460, 76, 18.0f, 0x173A67E8u, 0x09182FEFu);
+    rsxkit_ui_text(0, 418, "PRESS X TO ENTER", 1.5f, 0xFFFFFFFFu, 1);
+    rsxkit_ui_text(0, 505, "WELCOME", 0.95f, 0x8CA7C8FFu, 1);
+    rsxkit_ui_text(0, 680, "PS BUTTON IS HANDLED BY THE PS3 SYSTEM", 0.75f, 0x71819AFFu, 1);
 }
 
 static void draw_page(void)
@@ -237,7 +253,9 @@ int main(void)
         uint32_t pressed = 0;
         sysUtilCheckCallback();
         pads(&pressed);
-        if (page == 0) {
+        if (page == -1) {
+            if (pressed & 4u) { page = 0; selected = 2; }
+        } else if (page == 0) {
             if (pressed & 16u) selected = (selected + 4) % 5;
             if (pressed & 32u) selected = (selected + 1) % 5;
             if (pressed & 4u) { page = 1; page_item = 0; }
@@ -254,7 +272,8 @@ int main(void)
         if (!rsxkit_frame_ready()) continue;
         rsxkit_frame_begin(0x061329u);
         rsxkit_ui_begin(LW, LH);
-        if (page == 0) draw_dashboard();
+        if (page == -1) draw_startup();
+        else if (page == 0) draw_dashboard();
         else draw_page();
         rsxkit_ui_end();
         rsxkit_frame_end();
