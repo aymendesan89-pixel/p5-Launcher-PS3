@@ -238,7 +238,16 @@ int main(void){
     rc=rsxkit_ui_init();if(rc!=RSXKIT_OK){printf("rsxkit_ui_init failed: %d\n",rc);rsxkit_shutdown();ioPadEnd();return 2;}
     load_users();selected=0;
     while(running){
-        uint32_t p=0;sysUtilCheckCallback();if(osk_event)finish_ps3_keyboard();read_pads(&p);
+        uint32_t p=0;
+        sysUtilCheckCallback();
+        /* The system OSK owns the display while open. Do not submit RSXKit
+           frames underneath it; only pump system callbacks until it closes. */
+        if(osk_open){
+            if(osk_event)finish_ps3_keyboard();
+            continue;
+        }
+        if(osk_event)finish_ps3_keyboard();
+        read_pads(&p);
         if(screen==0){if(p&4u)screen=1;}
         else if(screen==1){
             int max=user_count; /* final slot is Add */
