@@ -23,7 +23,7 @@ static gcmContextData *ctx;
 static void *host_mem;
 static FB fb[NBUF];
 static volatile int running=1;
-static int selected=0, screen=0, page_selected=0;
+static int selected=2, screen=0, page_selected=0;
 static uint32_t pitch;
 static int flip_pending=0;
 static int quick_menu=0, quick_selected=0, music_enabled=0;
@@ -164,33 +164,44 @@ static void draw_wave(FB*b,int base,int amp,int period,int phase,int thick,uint3
 }
 static void filled_triangle(FB*b,int x1,int y1,int x2,int y2,int x3,int y3,uint32_t color);
 static void circle_outline(FB*b,int cx,int cy,int r,int thick,uint32_t color);
+static void draw_ps3_ribbon(FB*b,int base,int amp,float freq,float phase,int thick,uint32_t color){
+ int x,px=0,py=base+(int)(sinf(phase)*amp);
+ for(x=3;x<=b->w;x+=3){
+  float a=(float)x*freq+phase;
+  int yy=base+(int)(sinf(a)*amp)+(int)(sinf(a*0.47f+1.2f)*amp/3);
+  draw_line(b,px,py,x,yy,thick,color);
+  px=x;py=yy;
+ }
+}
 static void background(FB*b){
  int y,x; unsigned int frame=++anim_frame;
- /* Deep navy radial-style blue backdrop, matching the supplied HTML. */
+ /* One continuous midnight-blue gradient: no horizontal split or hard color bands. */
  for(y=0;y<b->h;y++){
-  int t=(y*100)/b->h;
-  uint32_t col=(y<b->h/2)?0x00051B45:0x0002081B;
-  if(y<b->h/3)col=0x000A3478;
-  if(t>65)col=0x00030D28;
+  unsigned int t=(unsigned int)y*255u/(unsigned int)(b->h?b->h:1);
+  unsigned int r=(5u*(255u-t)+1u*t)/255u;
+  unsigned int g=(22u*(255u-t)+7u*t)/255u;
+  unsigned int bl=(57u*(255u-t)+24u*t)/255u;
+  uint32_t col=(r<<16)|(g<<8)|bl;
   box(b,0,y,b->w,1,col);
  }
- /* Blue luminous waves and a bright diagonal streak. */
- draw_wave(b,b->h*73/100,b->h/9,b->w*3/4,(int)(frame*2u),34,0x00104D9A);
- draw_wave(b,b->h*73/100,b->h/9,b->w*3/4,(int)(frame*2u),14,0x00217FD8);
- draw_wave(b,b->h*73/100,b->h/9,b->w*3/4,(int)(frame*2u),4,0x0062B9FF);
- draw_wave(b,b->h*68/100,b->h/12,b->w/2,(int)(frame*3u),18,0x00104A91);
- draw_wave(b,b->h*68/100,b->h/12,b->w/2,(int)(frame*3u),5,0x003B9FFF);
- draw_line(b,-b->w/4,b->h*78/100,b->w*5/4,b->h*52/100,24,0x0010448A);
- draw_line(b,-b->w/4,b->h*78/100,b->w*5/4,b->h*52/100,5,0x0046A9FF);
- /* Floor glow above the bottom control bar. */
- box(b,0,b->h*87/100,b->w,2,0x003B8FE0);
- for(x=0;x<4;x++){
-  int cx=50+x*72,cy=b->h-115,r=22;
-  if(x==0)filled_triangle(b,cx,cy-r,cx-r,cy+r,cx+r,cy+r,0x003B9EFF);
-  else if(x==1)circle_outline(b,cx,cy,r,4,0x003B9EFF);
-  else if(x==2){draw_line(b,cx-r,cy-r,cx+r,cy+r,4,0x003B9EFF);draw_line(b,cx+r,cy-r,cx-r,cy+r,4,0x003B9EFF);}
-  else {box(b,cx-r,cy-r,2*r,4,0x003B9EFF);box(b,cx-r,cy+r-4,2*r,4,0x003B9EFF);box(b,cx-r,cy-r,4,2*r,0x003B9EFF);box(b,cx+r-4,cy-r,4,2*r,0x003B9EFF);}
+ /* Slow, layered PS3-inspired flowing ribbons across the entire screen. */
+ {
+  float phase=(float)frame*0.018f;
+  draw_ps3_ribbon(b,b->h*62/100,b->h*13/100,0.0060f,phase,30,0x00102E67);
+  draw_ps3_ribbon(b,b->h*62/100,b->h*13/100,0.0060f,phase+0.12f,14,0x00205BA8);
+  draw_ps3_ribbon(b,b->h*62/100,b->h*13/100,0.0060f,phase+0.22f,4,0x0064BFFF);
+  draw_ps3_ribbon(b,b->h*72/100,b->h*9/100,0.0044f,-phase*0.72f,20,0x00104487);
+  draw_ps3_ribbon(b,b->h*72/100,b->h*9/100,0.0044f,-phase*0.72f+0.18f,5,0x003D9CEB);
+  draw_ps3_ribbon(b,b->h*48/100,b->h*7/100,0.0034f,phase*0.55f,3,0x002B78C5);
  }
+ /* Subtle moving light points, kept away from text and cards where possible. */
+ for(x=0;x<18;x++){
+  int px=(x*137+(int)(frame*(1u+(unsigned int)(x%3))))%(b->w?b->w:1);
+  int py=(x*83+(int)(frame/3u*(1u+(unsigned int)(x%2))))%(b->h?b->h:1);
+  box(b,px,py,2,2,0x00528FC8);
+ }
+ /* Fine horizon glow above the bottom control bar. */
+ box(b,0,b->h*87/100,b->w,2,0x003B8FE0);
 }
 static void header(FB*b,const char*name){
  int left=b->w/12,top=b->h/9;
