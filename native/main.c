@@ -28,7 +28,7 @@ static Menu menu;
 static int screen=0, page_selected=0;
 static uint32_t pitch;
 static int flip_pending=0;
-static int quick_menu=0, quick_selected=0, music_enabled=0;
+static int quick_menu=0, quick_selected=0;
 static unsigned int anim_frame=0;
 
 static void callback(uint64_t s,uint64_t p,void*u){(void)p;(void)u;if(s==SYSUTIL_EXIT_GAME)running=0;}
@@ -323,6 +323,11 @@ static void tile_art(FB*b,int x,int y,int size,int kind,int active){
   draw_line(b,cx+r/4,cy+r/8,cx-r/5,cy+r/5,t*3,white);
   draw_line(b,cx-r/5,cy+r/3,cx+r/3,cy+r/4,t*2,0x00A9E8FF);
   draw_line(b,cx+r/3,cy+r/4,cx+r/2,cy+r/3,t*2,0x00A9E8FF);
+ }else if(kind==5){
+  /* Power symbol used by the final dashboard card. */
+  circle_outline(b,cx,cy,r*3/4,t*4,white);
+  box(b,cx-t*2,cy-r,t*4,r*3/4,navy);
+  draw_line(b,cx,cy-r,cx,cy+r/5,t*5,white);
  }else{
   /* PlayStation emblem for branding. */
   draw_line(b,cx-r/3,cy-r*3/4,cx-r/3,cy+r*3/4,t*4,white);
@@ -346,11 +351,9 @@ static void quick_menu_draw(FB*b){
  box(b,x,y+h-3,w,3,0x002C6BC0);
  label(b,x+24,y+22,"QUICK MENU",2,0x00FFFFFF);
  box(b,x+18,y+58,w-36,1,0x003A5A8A);
- box(b,x+14,y+72,w-28,42,quick_selected==0?0x00264D91:0x00131E35);
- label(b,x+28,y+86,music_enabled?"MUSIC ON":"MUSIC OFF",2,0x00EAF4FF);
- box(b,x+14,y+124,w-28,42,quick_selected==1?0x00264D91:0x00131E35);
- label(b,x+28,y+138,"RESUME",2,0x00EAF4FF);
- label(b,x+22,y+h-22,"UP DOWN  CROSS SELECT",1,0x009CB4D8);
+ box(b,x+14,y+92,w-28,48,0x00264D91);
+ label(b,x+28,y+109,"RESUME",2,0x00EAF4FF);
+ label(b,x+22,y+h-22,"CROSS RESUME  CIRCLE BACK",1,0x009CB4D8);
 }
 
 static void wifi_mark(FB*b,int cx,int cy,int s,uint32_t color){
@@ -381,14 +384,12 @@ static void dashboard(FB*b){
  int w=b->w,h=b->h,i,j,scale=h/1080;
  if(scale<1)scale=1;
  int header_x=w*46/1920,header_y=h*26/1080;
- int navw=w*1000/1920,navh=h*52/1080,navx=(w-navw)/2,navy=h*105/1080;
- int cardw=w*192/1920,cardh=h*400/1080,selw=w*238/1920,selh=h*440/1080;
+ int cardw=w*320/1920,cardh=h*286/1080,selw=w*350/1920,selh=h*316/1080;
  int gap=w*22/1920,total=cardw*4+selw+gap*4,startx=(w-total)/2;
- int card_y=h*52/100;
- const char*nav[5]={"USERS","STORE","GAMES","LIBRARY","SETTINGS"};
- const char*names[5]={"SETTINGS","LIBRARY","GAMES","STORE","USERS"};
- const char*subs[5]={"CONFIGURE SYSTEM","GAMES AND APPS","PLAY YOUR GAMES","PLAYSTATION STORE","CHOOSE PROFILE"};
- const int art_kind[5]={3,1,0,4,2};
+ int card_y=h*27/100;
+ const char*names[5]={"POWER","SETTINGS","LIBRARY","GAMES","USERS"};
+ const char*subs[5]={"EXIT TO XMB","SYSTEM OPTIONS","ALL CONTENT","PLAY YOUR GAMES","CHOOSE PROFILE"};
+ const int art_kind[5]={5,3,1,0,2};
  char clockbuf[40]="12:00  SAT 05 DEC";
  time_t now=time(NULL);struct tm *tmv=localtime(&now);
  background(b);
@@ -403,17 +404,7 @@ static void dashboard(FB*b){
  wifi_mark(b,w-header_x-32*scale,header_y+19*scale,17*scale,0x006CCBFF);
  /* Header separator. */
  box(b,0,h*91/1080,w,1,0x263A5A7A);
- /* Centered pill navigation, with the selected tab illuminated. */
- round_box(b,navx,navy,navw,navh,14*scale+2,0xB0081630);
- box(b,navx+18*scale,navy,navw-36*scale,1*scale,0x004C8FD8);
- for(i=0;i<5;i++){
-  int nw=navw/5,nx=navx+i*nw;
-  if(i==menu.selected){
-   round_box(b,nx+3*scale,navy+3*scale,nw-6*scale,navh-6*scale,10*scale+2,0xD00E56B9);
-   box(b,nx+10*scale,navy+3*scale,nw-20*scale,2*scale,0x006AB8FF);
-  }
-  label(b,nx+nw/2-(int)strlen(nav[i])*4*scale,navy+navh/2-4*scale,nav[i],1*scale,i==menu.selected?0x00FFFFFF:0x00DCEBFF);
- }
+ /* The reference design has no extra navigation pill above the cards. */
  /* Five centered cards. The focused card grows and rises, as in the HTML. */
  for(j=0;j<5;j++){
   i=4-j;
@@ -475,7 +466,7 @@ int main(int argc,char**argv){
  int cur=0,i,init_error=0,pad_ready,rsx_healthy=1;uint32_t previous=0,pad_buttons=0;unsigned int up_hold=0,down_hold=0,left_hold=0,right_hold=0;(void)argc;(void)argv;
  if(sysUtilRegisterCallback(SYSUTIL_EVENT_SLOT0,callback,NULL)!=SYSUTIL_OK) return 31;
  if(video_init(&init_error)!=0){sysUtilUnregisterCallback(SYSUTIL_EVENT_SLOT0);return 40+(init_error?init_error:99);}
- menu_init(&menu,5,2);
+ menu_init(&menu,5,4);
  /* Controller initialization is optional: never quit to XMB just because
     the pad service is unavailable. The dashboard must still be displayed. */
  pad_ready=(ioPadInit(7)==0);
@@ -517,13 +508,8 @@ int main(int argc,char**argv){
      if(shortcut){quick_menu=!quick_menu;quick_selected=0;play_nav_tone(1);}
     }
     if(quick_menu){
-     if(pressed&1u){quick_selected=(quick_selected+1)%2;play_nav_tone(0);}
-     if(pressed&2u){quick_selected=(quick_selected+1)%2;play_nav_tone(0);}
-     if(pressed&4u){
-      if(quick_selected==0)music_enabled=!music_enabled;
-      else quick_menu=0;
-      play_nav_tone(1);
-     }
+     if(pressed&1u||pressed&2u){quick_selected=0;play_nav_tone(0);}
+     if(pressed&4u){quick_menu=0;play_nav_tone(1);}
      if(pressed&8u){quick_menu=0;play_nav_tone(0);}
     }else if(screen==0){
      if(pressed&1u){menu_move(&menu,-1);play_nav_tone(0);}
@@ -535,8 +521,7 @@ int main(int argc,char**argv){
      if(pressed&1u){page_selected=(page_selected+2)%3;play_nav_tone(0);}
      if(pressed&2u){page_selected=(page_selected+1)%3;play_nav_tone(0);}
      if(pressed&8u){screen=0;page_selected=0;play_nav_tone(0);}
-     if((pressed&4u)&&screen==4&&page_selected==2){screen=0;page_selected=0;}
-     if((pressed&4u)&&page_selected==2&&screen!=3){screen=0;page_selected=0;}
+     if((pressed&4u)&&((screen==4&&page_selected==2)||(screen==5&&page_selected==0))){screen=0;page_selected=0;}
     }
    }
   }
