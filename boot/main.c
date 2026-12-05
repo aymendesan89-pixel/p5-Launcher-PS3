@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <unistd.h>
 #include <sys/process.h>
+#include <sysmodule/sysmodule.h>
 #include <sysutil/sysutil.h>
 #include <sysutil/msg.h>
 
@@ -15,17 +16,28 @@ static void on_dialog(msgButton button, void *userdata) {
 }
 
 int main(int argc, char **argv) {
+    int rc;
     (void)argc;
     (void)argv;
+
+    rc = sysModuleLoad(SYSMODULE_SYSUTIL);
+    if (rc != SYSMODULE_OK && rc != SYSMODULE_ERR_DUPLICATE)
+        return 10;
+
     msgType type = (msgType)(MSG_DIALOG_NORMAL | MSG_DIALOG_BTN_OK);
-    int rc = msgDialogOpen2(type,
-        "BOOT TEST OK. The PS3 application started and reached the system dialog.",
+    rc = msgDialogOpen2(type,
+        "BOOT TEST OK. SYSUTIL loaded and the PS3 application reached the system dialog.",
         on_dialog, NULL, NULL);
-    if (rc != 0) return 10;
+    if (rc != 0) {
+        sysModuleUnload(SYSMODULE_SYSUTIL);
+        return 20;
+    }
+
     while (!finished) {
         sysUtilCheckCallback();
         usleep(10000);
     }
     msgDialogAbort();
+    sysModuleUnload(SYSMODULE_SYSUTIL);
     return 0;
 }
