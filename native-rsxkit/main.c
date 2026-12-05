@@ -273,7 +273,8 @@ int main(void){
                     sysProcessExitSpawn2(store_eboot,NULL,NULL,NULL,0,1001,SYS_PROCESS_SPAWN_STACK_SIZE_1M);
                     screen_mode=2;
                 }else screen_mode=2;
-            }else if((p&4u)&&selected==2)screen_mode=3;\n            else if(p&4u)frame_no++;
+            }else if((p&4u)&&selected==2)screen_mode=3;
+            else if(p&4u)frame_no++;
         }
         if(!rsxkit_frame_ready())continue;
         rsxkit_frame_begin(0x020817u);
