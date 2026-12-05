@@ -64,7 +64,7 @@ static void save_users(void){
 }
 static void rect(float x,float y,float w,float h,uint32_t c){rsxkit_ui_rect(x,y,w,h,c);}
 static void circle(float cx,float cy,float r,uint32_t c){
-    int i; for(i=0;i<36;i++){float yy=((float)i-18.0f)*r/18.0f;float half=sqrtf(r*r-yy*yy);rect(cx-half,cy+yy,half*2.0f, r/18.0f+1.5f,c);}
+    int i; for(i=0;i<100;i++){float yy=((float)i-50.0f)*r/50.0f;float half=sqrtf(r*r-yy*yy);rect(cx-half,cy+yy,half*2.0f, r/50.0f+1.2f,c);}
 }
 static void ring(float cx,float cy,float r,float thick,uint32_t c){
     int i;for(i=0;i<48;i++){float a=(float)i*6.2831853f/48.0f;float x=cx+cosf(a)*r,y=cy+sinf(a)*r;rect(x-thick,y-thick,thick*2.0f,thick*2.0f,c);}
