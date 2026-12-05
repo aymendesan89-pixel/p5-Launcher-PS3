@@ -151,10 +151,10 @@ static void background(FB*b){
  int y,x; anim_frame++;
  for(y=0;y<b->h;y++){int t=(y*100)/b->h;int r=2+(t*2)/100,g=5+(t*9)/100,bl=20+(t*32)/100;box(b,0,y,b->w,1,(uint32_t)((r<<16)|(g<<8)|bl));}
  box(b,0,b->h/3,b->w,b->h/3,0x00091C4B);
- draw_wave(b,b->h*4/5,b->h/7,b->w/2,(int)(anim_frame*2u),18,0x00091D55);
- draw_wave(b,b->h*4/5,b->h/7,b->w/2,(int)(anim_frame*2u),5,0x00134FAD);
- draw_wave(b,b->h*3/5,b->h/9,b->w/3,(int)(anim_frame*3u),14,0x000D2D70);
- draw_wave(b,b->h*3/5,b->h/9,b->w/3,(int)(anim_frame*3u),4,0x00216FE0);
+ draw_wave(b,b->h*4/5,b->h/7,b->w/2,(int)(anim_frame*2u),18,0x001A1720);
+ draw_wave(b,b->h*4/5,b->h/7,b->w/2,(int)(anim_frame*2u),5,0x003B2F28);
+ draw_wave(b,b->h*3/5,b->h/9,b->w/3,(int)(anim_frame*3u),14,0x001C1A24);
+ draw_wave(b,b->h*3/5,b->h/9,b->w/3,(int)(anim_frame*3u),4,0x004B3A2A);
  draw_line(b,b->w*2/3,b->h*4/5,b->w*6/5,b->h/2,12,0x000C2862);
  draw_line(b,b->w*2/3,b->h*4/5,b->w*6/5,b->h/2,3,0x001C61C8);
  for(x=0;x<48;x++){int sx=(x*197+83)%b->w,sy=(x*113+41)%(b->h*3/4);int sz=(x%9==0)?3:1;box(b,sx,sy,sz,sz,(x%4==0)?0x0067AFFF:0x002B5B9A);}
@@ -192,71 +192,75 @@ static void filled_triangle(FB*b,int x1,int y1,int x2,int y2,int x3,int y3,uint3
  }
 }
 static void tile_art(FB*b,int x,int y,int size,int kind,int active){
- uint32_t fg=active?0x00FFFFFF:0x00E7F1FF;
- int cx=x+size/2,cy=y+size/2,t=size/30;
- int r=size/3;
+ int cx=x+size/2,cy=y+size/2,t=size/30,r=size/3,k;
+ uint32_t white=0x00F7FAFF,blue=0x003A91E8;
  if(t<3)t=3;
  if(kind==0){
-  /* DualShock-style gamepad silhouette, plus D-pad and face buttons. */
-  draw_line(b,cx-r,cy,cx-r*3/4,cy-r/2,t*4,fg);
-  draw_line(b,cx-r*3/4,cy-r/2,cx+r*3/4,cy-r/2,t*4,fg);
-  draw_line(b,cx+r*3/4,cy-r/2,cx+r,cy,t*4,fg);
-  draw_line(b,cx-r,cy,cx-r*5/4,cy+r/2,t*4,fg);
-  draw_line(b,cx-r*5/4,cy+r/2,cx-r*4/5,cy+r/3,t*4,fg);
-  draw_line(b,cx-r*4/5,cy+r/3,cx-r/2,cy,t*4,fg);
-  draw_line(b,cx+r,cy,cx+r*5/4,cy+r/2,t*4,fg);
-  draw_line(b,cx+r*5/4,cy+r/2,cx+r*4/5,cy+r/3,t*4,fg);
-  draw_line(b,cx+r*4/5,cy+r/3,cx+r/2,cy,t*4,fg);
-  box(b,cx-r/2,cy-r/5,t*2,t*7,fg);box(b,cx-r/2-t*2,cy+t,t*6,t*2,fg);
-  filled_circle(b,cx+r/2,cy-r/7,t*2,fg);
-  filled_circle(b,cx+r*3/4,cy+t,t*2,fg);
-  filled_circle(b,cx+r/2,cy+r/7,t*2,fg);
-  filled_circle(b,cx+r/4,cy+t,t*2,fg);
+  /* DualShock-style controller: light shell, dark D-pad, PlayStation face colors. */
+  uint32_t shell=active?0x00FFFFFF:0x00DCE7F5;
+  uint32_t dark=0x00101B30;
+  draw_line(b,cx-r,cy,cx-r*3/4,cy-r/2,t*5,shell);
+  draw_line(b,cx-r*3/4,cy-r/2,cx+r*3/4,cy-r/2,t*5,shell);
+  draw_line(b,cx+r*3/4,cy-r/2,cx+r,cy,t*5,shell);
+  draw_line(b,cx-r,cy,cx-r*5/4,cy+r/2,t*5,shell);
+  draw_line(b,cx-r*5/4,cy+r/2,cx-r*4/5,cy+r/3,t*5,shell);
+  draw_line(b,cx-r*4/5,cy+r/3,cx-r/2,cy,t*5,shell);
+  draw_line(b,cx+r,cy,cx+r*5/4,cy+r/2,t*5,shell);
+  draw_line(b,cx+r*5/4,cy+r/2,cx+r*4/5,cy+r/3,t*5,shell);
+  draw_line(b,cx+r*4/5,cy+r/3,cx+r/2,cy,t*5,shell);
+  /* D-pad */
+  box(b,cx-r/2-t,cy-r/5,t*2,t*7,dark);
+  box(b,cx-r/2-t*3,cy+t,t*6,t*2,dark);
+  /* PlayStation face buttons: triangle, circle, cross, square. */
+  filled_triangle(b,cx+r/2,cy-r/4-t,cx+r/2-t,cy+r/4,cx+r/2+t,cy+r/4,0x0038C878);
+  circle_outline(b,cx+r*3/4,cy+t,t*3/2,t,0x00E84D64);
+  draw_line(b,cx+r/2-t,cy+r/5,cx+r/2+t,cy+r/5,t,0x004B9EFF);
+  draw_line(b,cx+r/2,cy+r/5-t,cx+r/2,cy+r/5+t,t,0x004B9EFF);
+  draw_line(b,cx+r/4-t,cy-r/3-t,cx+r/4+t,cy-r/3+t,t,0x00F08BC4);
+  draw_line(b,cx+r/4+t,cy-r/3-t,cx+r/4-t,cy-r/3+t,t,0x00F08BC4);
+  /* Center touch/PS button accent */
+  circle_outline(b,cx,cy-r/3,t*2,t,blue);
  }else if(kind==1){
-  /* Film strip with a clear play symbol, not a grid of squares. */
-  int lx=cx-r*3/4,rx=cx+r*3/4,ty=cy-r*2/3,by=cy+r*2/3,k;
-  draw_line(b,lx,ty,rx,ty,t*2,fg);draw_line(b,rx,ty,rx,by,t*2,fg);
-  draw_line(b,rx,by,lx,by,t*2,fg);draw_line(b,lx,by,lx,ty,t*2,fg);
-  for(k=0;k<4;k++){
-   int yy=ty+size*(k+1)/6;
-   box(b,lx+t*2,yy-t,t*3,t*2,fg);
-   box(b,rx-t*5,yy-t,t*3,t*2,fg);
-  }
-  filled_triangle(b,cx-r/4,cy-r/3,cx+r/3,cy,cx-r/4,cy+r/3,fg);
+  /* Media tile: indigo film frame with cyan play mark. */
+  int lx=cx-r*3/4,rx=cx+r*3/4,ty=cy-r*2/3,by=cy+r*2/3;
+  uint32_t media=0x009B83F6;
+  draw_line(b,lx,ty,rx,ty,t*2,media);draw_line(b,rx,ty,rx,by,t*2,media);
+  draw_line(b,rx,by,lx,by,t*2,media);draw_line(b,lx,by,lx,ty,t*2,media);
+  for(k=0;k<4;k++){int yy=ty+size*(k+1)/6;box(b,lx+t*2,yy-t,t*3,t*2,white);box(b,rx-t*5,yy-t,t*3,t*2,white);}
+  filled_triangle(b,cx-r/4,cy-r/3,cx+r/3,cy,cx-r/4,cy+r/3,0x0048C9FF);
  }else if(kind==2){
-  /* Two people: round heads and broad shoulder silhouettes. */
-  filled_circle(b,cx-r/3,cy-r/3,r/5,fg);
-  filled_circle(b,cx+r/3,cy-r/3,r/5,fg);
-  draw_line(b,cx-r*2/3,cy+r/3,cx-r/2,cy-r/12,t*5,fg);
-  draw_line(b,cx-r/2,cy-r/12,cx-r/6,cy-r/12,t*5,fg);
-  draw_line(b,cx-r/6,cy-r/12,cx,cy+r/3,t*5,fg);
-  draw_line(b,cx,cy+r/3,cx+r/6,cy-r/12,t*5,fg);
-  draw_line(b,cx+r/6,cy-r/12,cx+r/2,cy-r/12,t*5,fg);
-  draw_line(b,cx+r/2,cy-r/12,cx+r*2/3,cy+r/3,t*5,fg);
-  draw_line(b,cx-r*2/3,cy+r/3,cx+r*2/3,cy+r/3,t*5,fg);
+  /* User profiles in warm gold and cool blue. */
+  filled_circle(b,cx-r/3,cy-r/3,r/5,0x00FFC66D);
+  filled_circle(b,cx+r/3,cy-r/3,r/5,0x006FC4FF);
+  draw_line(b,cx-r*2/3,cy+r/3,cx-r/2,cy-r/12,t*5,0x00FFC66D);
+  draw_line(b,cx-r/2,cy-r/12,cx-r/6,cy-r/12,t*5,0x00FFC66D);
+  draw_line(b,cx-r/6,cy-r/12,cx,cy+r/3,t*5,0x00FFC66D);
+  draw_line(b,cx,cy+r/3,cx+r/6,cy-r/12,t*5,0x006FC4FF);
+  draw_line(b,cx+r/6,cy-r/12,cx+r/2,cy-r/12,t*5,0x006FC4FF);
+  draw_line(b,cx+r/2,cy-r/12,cx+r*2/3,cy+r/3,t*5,0x006FC4FF);
+  draw_line(b,cx-r*2/3,cy+r/3,cx+r*2/3,cy+r/3,t*5,white);
  }else if(kind==3){
-  /* Gear: eight teeth, circular body and open center. */
-  circle_outline(b,cx,cy,r/2,t*3,fg);
-  filled_circle(b,cx,cy,r/5,fg);
-  filled_circle(b,cx,cy,r/10,0x00152F68);
-  for(int k=0;k<8;k++){
+  /* Settings gear with a blue body and cyan center. */
+  circle_outline(b,cx,cy,r/2,t*3,0x006CA9FF);
+  circle_outline(b,cx,cy,r/4,t*3,0x00D5E8FF);
+  for(k=0;k<8;k++){
    int dx=0,dy=0;
    if(k==0)dy=-1;else if(k==1){dx=1;dy=-1;}else if(k==2)dx=1;
    else if(k==3){dx=1;dy=1;}else if(k==4)dy=1;
    else if(k==5){dx=-1;dy=1;}else if(k==6)dx=-1;else{dx=-1;dy=-1;}
-   if(dx==0)box(b,cx-t,cy+dy*r*3/4,t*2,r/5,fg);
-   else if(dy==0)box(b,cx+dx*r*3/4,cy-t,r/5,t*2,fg);
-   else draw_line(b,cx+dx*r/2,cy+dy*r/2,cx+dx*r*3/4,cy+dy*r*3/4,t*2,fg);
+   if(dx==0)box(b,cx-t,cy+dy*r*3/4,t*2,r/5,0x006CA9FF);
+   else if(dy==0)box(b,cx+dx*r*3/4,cy-t,r/5,t*2,0x006CA9FF);
+   else draw_line(b,cx+dx*r/2,cy+dy*r/2,cx+dx*r*3/4,cy+dy*r*3/4,t*2,0x006CA9FF);
   }
  }else{
-  /* Stylized PlayStation P/S mark drawn as strokes, no tile-like blocks. */
-  draw_line(b,cx-r/3,cy-r*3/4,cx-r/3,cy+r*3/4,t*3,fg);
-  draw_line(b,cx-r/3,cy-r*3/4,cx+r/4,cy-r/2,t*3,fg);
-  draw_line(b,cx+r/4,cy-r/2,cx+r/4,cy+r/12,t*3,fg);
-  draw_line(b,cx+r/4,cy+r/12,cx-r/3,cy+r/4,t*3,fg);
-  draw_line(b,cx-r/3,cy+r/2,cx+r/3,cy+r/3,t*3,fg);
-  draw_line(b,cx+r/3,cy+r/3,cx+r/2,cy+r/2,t*3,fg);
-  draw_line(b,cx+r/2,cy+r/2,cx+r/4,cy+r*2/3,t*3,fg);
+  /* PlayStation PS mark in white with a blue underline. */
+  draw_line(b,cx-r/3,cy-r*3/4,cx-r/3,cy+r*3/4,t*4,white);
+  draw_line(b,cx-r/3,cy-r*3/4,cx+r/4,cy-r/2,t*4,white);
+  draw_line(b,cx+r/4,cy-r/2,cx+r/4,cy+r/12,t*4,white);
+  draw_line(b,cx+r/4,cy+r/12,cx-r/3,cy+r/4,t*4,white);
+  draw_line(b,cx-r/3,cy+r/2,cx+r/3,cy+r/3,t*3,0x006AB8FF);
+  draw_line(b,cx+r/3,cy+r/3,cx+r/2,cy+r/2,t*3,0x006AB8FF);
+  draw_line(b,cx+r/2,cy+r/2,cx+r/4,cy+r*2/3,t*3,0x006AB8FF);
  }
 }
 /* Audio intentionally disabled: silent launcher, no startup music or button tones. */
