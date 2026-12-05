@@ -180,6 +180,18 @@ static void settings_screen(void){
     centered(660,"It needs on-screen text recognition and a game overlay.",0.9f,0xBBD8FFFFu);
     centered(850,"PRESS O TO RETURN",1.0f,0x8EDBFFFFu);
 }
+static void translation_screen(void){
+    background();
+    centered(135,"ARABIC GAME TRANSLATION",2.2f,0xFFFFFFFFu);
+    centered(215,"SUBTITLE OVERLAY PREVIEW",1.0f,0x8EDBFFFFu);
+    rsxkit_ui_rect(260,610,1400,150,0x020817E8u);
+    rsxkit_ui_rect(260,610,1400,3,0x55B8FFFFu);
+    rsxkit_ui_rect(260,757,1400,3,0x55B8FFFFu);
+    centered(660,"[ Arabic subtitle preview - not connected to game audio/video ]",0.82f,0xD6E9FFFFu);
+    arabic_part(0,455,320,48,600,690,720,58);
+    centered(825,"CAPTURE DEVICE + OCR + TRANSLATION SERVICE REQUIRED",0.78f,0xBBD8FFFFu);
+    centered(890,"PRESS O TO RETURN",0.95f,0x8EDBFFFFu);
+}
 static void store_unavailable_screen(void){
     background();
     centered(300,"PLAYSTATION STORE",2.4f,0xFFFFFFFFu);
@@ -188,7 +200,7 @@ static void store_unavailable_screen(void){
     centered(850,"PRESS O TO RETURN",1.0f,0x8EDBFFFFu);
 }
 static void home(void){
-    static const char *titles[4]={"GAME LIBRARY","STORE","SETTINGS","ABOUT"};
+    static const char *titles[4]={"GAME LIBRARY","STORE","SETTINGS","TRANSLATION"};
     int i;
     background();
     arabic_part(0,260,320,48,770,62,380,58);
@@ -247,6 +259,8 @@ int main(void){
         read_pads(&p);
         if(welcome_screen){
             if(p&4u)welcome_screen=0;
+        }else if(screen_mode==4){
+            if(p&8u)screen_mode=0;
         }else if(screen_mode==2){
             if(p&8u)screen_mode=0;
         }else if(screen_mode==1){
@@ -274,12 +288,13 @@ int main(void){
                     screen_mode=2;
                 }else screen_mode=2;
             }else if((p&4u)&&selected==2)screen_mode=3;
+            else if((p&4u)&&selected==3)screen_mode=4;
             else if(p&4u)frame_no++;
         }
         if(!rsxkit_frame_ready())continue;
         rsxkit_frame_begin(0x020817u);
         rsxkit_ui_begin(W,H);
-        if(welcome_screen)splash();else if(screen_mode==1)library_screen();else if(screen_mode==2)store_unavailable_screen();else if(screen_mode==3)settings_screen();else home();
+        if(welcome_screen)splash();else if(screen_mode==1)library_screen();else if(screen_mode==2)store_unavailable_screen();else if(screen_mode==3)settings_screen();else if(screen_mode==4)translation_screen();else home();
         rsxkit_ui_end();
         rsxkit_frame_end();
         frame_no++;
