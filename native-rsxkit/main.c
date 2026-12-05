@@ -63,10 +63,10 @@ static void save_users(void){
 }
 static void rect(float x,float y,float w,float h,uint32_t c){rsxkit_ui_rect(x,y,w,h,c);}
 static void circle(float cx,float cy,float r,uint32_t c){
-    int i; for(i=0;i<36;i++){float yy=((float)i-18.0f)*r/18.0f;float half=sqrtf(r*r-yy*yy);rect(cx-half,cy+yy,r*2.0f-half*2.0f, r/18.0f+1.5f,c);}
+    int i; for(i=0;i<36;i++){float yy=((float)i-18.0f)*r/18.0f;float half=sqrtf(r*r-yy*yy);rect(cx-half,cy+yy,half*2.0f, r/18.0f+1.5f,c);}
 }
 static void ring(float cx,float cy,float r,float thick,uint32_t c){
-    int i;for(i=0;i<48;i++){float a=(float)i*6.2831853f/48.0f;float x=cx+cosf(a)*r,y=cy+sinf(a)*r;circle(x,y,thick,c);}
+    int i;for(i=0;i<48;i++){float a=(float)i*6.2831853f/48.0f;float x=cx+cosf(a)*r,y=cy+sinf(a)*r;rect(x-thick,y-thick,thick*2.0f,thick*2.0f,c);}
 }
 static void background(float t){
     int i;rsxkit_ui_gradient(0,0,W,H,0x03040BFFu,0x07132BFFu,0x09051AFFu,0x02040BFFu);
@@ -84,12 +84,12 @@ static void background(float t){
         float y=fmodf(seed*11.37f+t*(9.0f+(float)(i%9)*3.0f),H);
         float z=(i%11==0)?4.0f:((i%3==0)?2.5f:1.4f);
         uint32_t c=(i%4==0)?0x82CFFFFFu:((i%4==1)?0xB49AFFFFu:0xDCEBFFFFu);
-        circle(x,y,z,c);
+        rect(x-z,y-z,z*2.0f,z*2.0f,c);
     }
     /* Large ambient light pools, built from translucent concentric rings. */
     for(i=0;i<7;i++)ring(280.0f+(float)i*225.0f,210.0f+sinf(t*0.22f+i)*30.0f,110.0f+(float)(i%3)*28.0f,1.5f,0x142D78A0u);
 }
-static void centered(float y,const char*s,float scale,uint32_t color){rsxkit_ui_text(0,y,s,scale,color,1);}
+static void centered(float y,const char*s,float scale,uint32_t color){float tw=rsxkit_ui_text_width(s,scale);rsxkit_ui_text((W-tw)*0.5f,y,s,scale,color,0);}
 static void logo(float cx,float cy,float r){
     circle(cx,cy,r,0x0B1834D0u);
     ring(cx,cy,r,3.5f,0x78C9FFFFu);
@@ -139,7 +139,7 @@ static void editor(void){
     centered(125,"CREATE NEW USER",2.4f,0xF6FAFFFFu);
     centered(195,"ENTER A NAME AND PICK AN AVATAR",1.1f,0xA9CFFFFFu);
     circle(W*.5f,345,74,0x10264AFFu);avatar_draw(W*.5f,345,68,avatar,1);
-    centered(465,"SELECT AVATAR WITH LEFT / RIGHT",1.0f,0xD0E6FFFFu);
+    centered(465,"USE UP / DOWN TO CHANGE AVATAR",1.0f,0xD0E6FFFFu);
     rect(W*.5f-300,535,600,66,0x10264AE8u);ring(W*.5f,568,8,2,0x72C9FFFFu);
     rsxkit_ui_text(W*.5f-270,558,new_name[0]?new_name:"TYPE NAME BELOW",1.55f,0xFFFFFFFFu,20);
     for(i=0;i<30;i++){
