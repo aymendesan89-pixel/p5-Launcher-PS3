@@ -9,6 +9,7 @@
 #include <time.h>
 #include <sys/process.h>
 #include <sysutil/sysutil.h>
+#include <sysutil/video.h>
 #include <rsxkit/rsxkit.h>
 #include <rsxkit/ui.h>
 
@@ -158,7 +159,7 @@ static void selected_user(void){
     centered(900,"O  BACK TO USER SELECT",1.0f,0xC5DFFFFFu);
 }
 int main(void){
-    int rc;int32_t modes[2]={4,3};rsxkit_config cfg;
+    int rc;int32_t modes[2]={VIDEO_RESOLUTION_1080,VIDEO_RESOLUTION_720};rsxkit_config cfg;
     memset(&cfg,0,sizeof(cfg));cfg.modes=modes;cfg.num_modes=2;
     ioPadInit(7);sysUtilRegisterCallback(SYSUTIL_EVENT_SLOT0,sysutil_cb,NULL);
     rc=rsxkit_init(&cfg);if(rc!=RSXKIT_OK){printf("rsxkit_init failed: %d\n",rc);ioPadEnd();return 1;}
