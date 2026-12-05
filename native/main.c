@@ -147,6 +147,8 @@ static void draw_wave(FB*b,int base,int amp,int period,int phase,int thick,uint3
   px=x;py=yy;
  }
 }
+static void filled_triangle(FB*b,int x1,int y1,int x2,int y2,int x3,int y3,uint32_t color);
+static void circle_outline(FB*b,int cx,int cy,int r,int thick,uint32_t color);
 static void background(FB*b){
  int y,x; unsigned int frame=++anim_frame;
  /* Deep navy radial-style blue backdrop, matching the supplied HTML. */
@@ -299,7 +301,7 @@ static void quick_menu_draw(FB*b){
 }
 
 static void dashboard(FB*b){
- int w=b->w,h=b->h,scale=h/1080,i,j;
+ int w=b->w,h=b->h,i,j;
  int header_x=w*46/1920,header_y=h*26/1080;
  int navw=w*1000/1920,navh=h*52/1080,navx=(w-navw)/2,navy=h*105/1080;
  int cardw=w*215/1920,cardh=h*235/1080,selw=w*268/1920,selh=h*278/1080;
@@ -318,12 +320,12 @@ static void dashboard(FB*b){
  label(b,w-header_x-180,header_y+31,"WI-FI STATUS",1,0x00D4E8FF);
  /* Centered glass-like tab strip. */
  round_box(b,navx,navy,navw,navh,14*scale+2,0xB0081630);
- round_frame(b,navx,navy,navw,navh,14*scale+2,1,0x004C8FD8);
+ box(b,navx+18,navy,navw-36,1,0x004C8FD8);
  for(i=0;i<5;i++){
   int nw=navw/5,nx=navx+i*nw;
   if(i==selected){
    round_box(b,nx+3,navy+3,nw-6,navh-6,10*scale+2,0xD00E56B9);
-   round_frame(b,nx+3,navy+3,nw-6,navh-6,10*scale+2,2,0x006AB8FF);
+   box(b,nx+10,navy+3,nw-20,2,0x006AB8FF);
   }
   label(b,nx+nw/2-(int)strlen(nav[i])*4,navy+navh/2-4,nav[i],1,i==selected?0x00FFFFFF:0x00DCEBFF);
  }
@@ -340,10 +342,10 @@ static void dashboard(FB*b){
     if(rad<12)rad=12;
     if(i==selected){
      round_box(b,x-5,y-5,cw+10,ch+10,rad+6,0x803A9FFF);
-     round_frame(b,x-3,y-3,cw+6,ch+6,rad+4,2,0x007CC4FF);
+     box(b,x+rad,y-3,cw-2*rad,3,0x007CC4FF);
     }
     round_box(b,x,y,cw,ch,rad,i==selected?0xD00E57B8:0xB0102E63);
-    round_frame(b,x,y,cw,ch,rad,1,i==selected?0x007CC4FF:0x385A8FC0);
+    box(b,x+rad,y,cw-2*rad,1,i==selected?0x007CC4FF:0x385A8FC0);
     tile_art(b,x+cw/2-ch/3,y+ch/9,ch*2/3,i,i==selected);
     label(b,x+cw/2-(int)strlen(names[i])*6,y+ch*3/4,names[i],2,0x00FFFFFF);
     label(b,x+cw/2-(int)strlen(subs[i])*3,y+ch*3/4+27,subs[i],1,0x00D6E9FF);
