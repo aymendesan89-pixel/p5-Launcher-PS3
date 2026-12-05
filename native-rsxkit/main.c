@@ -46,6 +46,7 @@ static sys_mem_container_t translator_osk_container=-1;
 static oskCallbackReturnParam translator_osk_return;
 static int translator_font_ready=0;
 static int translator_arabic_glyphs=0;
+static void translator_make_display_text(const char *src,char *dst,size_t cap);
 static char translator_display_output[2048]="";
 static const char *translator_lang_names[]={"Arabic","English","French","Spanish","German","Italian","Turkish","Russian","Portuguese","Chinese","Japanese","Korean"};
 static const char *translator_lang_codes[]={"ar","en","fr","es","de","it","tr","ru","pt","zh-CN","ja","ko"};
@@ -420,7 +421,6 @@ static void settings_screen(void){
     centered(850,"PRESS O TO RETURN",1.0f,0x8EDBFFFFu);
 }
 static void translation_screen(void){
-    float y=0;
     background();
     centered(65,"PS3 ONLINE TRANSLATOR",2.2f,0xFFFFFFFFu);
     centered(122,"AUTODETECT SOURCE LANGUAGE",0.95f,0x8EDBFFFFu);
