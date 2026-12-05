@@ -8,6 +8,7 @@
 #include <string.h>
 #include <sys/process.h>
 #include <sysutil/sysutil.h>
+#include <sysutil/video.h>
 #include <rsxkit/rsxkit.h>
 #include <rsxkit/ui.h>
 #include "astro_wallpaper.h"
@@ -73,7 +74,6 @@ static void home(void){
     for(i=0;i<3;i++){
         float x=W*0.5f-390.0f+(float)i*390.0f;
         uint32_t fill=(i==selected)?0x1768BBD8u:0x07152CBAu;
-        rsxkit_ui_ui_rect:
         rsxkit_ui_rect(x-160,835,320,86,fill);
         if(i==selected){
             rsxkit_ui_rect(x-160,835,320,4,0x8EDBFFFFu);
