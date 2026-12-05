@@ -52,6 +52,17 @@ static void do_flip(int id) {
     }
 }
 
+static void wait_rsx_idle(void) {
+    const uint32_t label_index = 255;
+    uint32_t value = 1;
+    rsxSetWriteBackendLabel(context, label_index, value);
+    rsxSetWaitLabel(context, label_index, value);
+    rsxSetWriteBackendLabel(context, label_index, value + 1);
+    rsxFlushBuffer(context);
+    while (*(volatile uint32_t *)gcmGetLabelAddress(label_index) != value + 1)
+        usleep(30);
+}
+
 static int init_display(void) {
     videoState state;
     videoResolution resolution;
@@ -72,6 +83,7 @@ static int init_display(void) {
         return 4;
 
     memset(&config, 0, sizeof(config));
+    wait_rsx_idle();
     config.resolution = state.displayMode.resolution;
     config.format = VIDEO_BUFFER_FORMAT_XRGB;
     config.pitch = resolution.width * sizeof(uint32_t);
