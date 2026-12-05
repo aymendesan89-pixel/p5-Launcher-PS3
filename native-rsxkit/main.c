@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/process.h>
+#include <sys/file.h>
 #include <sysutil/sysutil.h>
 #include <sysutil/video.h>
 #include <rsxkit/rsxkit.h>
@@ -25,6 +26,12 @@ static int selected=0;
 static int wallpaper_ready=0;
 static int atlas_ready=0;
 static int welcome_screen=1;
+static int screen_mode=0;
+#define MAX_GAMES 64
+typedef struct { char name[64]; char eboot[256]; } GameEntry;
+static GameEntry games[MAX_GAMES];
+static int game_count=0, game_selected=0, game_scroll=0;
+static char library_message[96]="";
 
 static void sysutil_cb(uint64_t s,uint64_t p,void*u){
     (void)p;(void)u;
@@ -74,6 +81,76 @@ static void splash(void){
     arabic_part(0,312,320,52,650,680,620,92);
     rsxkit_ui_rect(720,815,480,5,0x55B8FFFFu);
 }
+
+static int file_exists(const char *path){
+    sysFSStat st;
+    return sysLv2FsStat(path,&st)==0 && st.st_size>0;
+}
+static void add_game(const char *name,const char *eboot){
+    int i;
+    if(game_count>=MAX_GAMES || !file_exists(eboot))return;
+    for(i=0;i<game_count;i++) if(strcmp(games[i].eboot,eboot)==0)return;
+    strncpy(games[game_count].name,name,sizeof(games[game_count].name)-1);
+    games[game_count].name[sizeof(games[game_count].name)-1]=0;
+    strncpy(games[game_count].eboot,eboot,sizeof(games[game_count].eboot)-1);
+    games[game_count].eboot[sizeof(games[game_count].eboot)-1]=0;
+    game_count++;
+}
+static void scan_game_root(const char *root,int installed_layout){
+    int fd;
+    u64 bytes;
+    sysFSDirent ent;
+    if(sysLv2FsOpenDir(root,&fd)!=0)return;
+    for(;;){
+        char base[256],candidate[320];
+        bytes=sizeof(ent);
+        memset(&ent,0,sizeof(ent));
+        if(sysLv2FsReadDir(fd,&ent,&bytes)!=0 || bytes==0)break;
+        if(ent.d_name[0]=='.' || !(ent.d_type&1))continue;
+        if(snprintf(base,sizeof(base),"%s/%s",root,ent.d_name)>=(int)sizeof(base))continue;
+        if(installed_layout){
+            if(snprintf(candidate,sizeof(candidate),"%s/USRDIR/EBOOT.BIN",base)>=(int)sizeof(candidate))continue;
+        }else{
+            if(snprintf(candidate,sizeof(candidate),"%s/PS3_GAME/USRDIR/EBOOT.BIN",base)>=(int)sizeof(candidate))continue;
+        }
+        add_game(ent.d_name,candidate);
+    }
+    sysLv2FsCloseDir(fd);
+}
+static void scan_games(void){
+    game_count=0; game_selected=0; game_scroll=0;
+    scan_game_root("/dev_hdd0/GAMES",0);
+    scan_game_root("/dev_hdd0/game",1);
+    add_game("DISC GAME","/dev_bdvd/PS3_GAME/USRDIR/EBOOT.BIN");
+    if(game_count==0)strncpy(library_message,"No supported games found",sizeof(library_message)-1);
+    else snprintf(library_message,sizeof(library_message),"%d items found",game_count);
+}
+static void library_screen(void){
+    int i;
+    background();
+    centered(72,"GAME LIBRARY",2.6f,0xFFFFFFFFu);
+    centered(130,"HDD0 / GAMES  -  HDD0 / game  -  DISC",0.9f,0xBBD8FFFFu);
+    if(game_count==0){
+        centered(430,"NO GAMES FOUND",1.8f,0xFFFFFFFFu);
+        centered(510,"Check that games are installed on the PS3 HDD",0.85f,0xBBD8FFFFu);
+    }else{
+        for(i=0;i<7 && game_scroll+i<game_count;i++){
+            int idx=game_scroll+i;
+            float y=220.0f+(float)i*94.0f;
+            uint32_t panel=(idx==game_selected)?0x1768BBDCu:0x07152CB8u;
+            rsxkit_ui_rect(300,y,1320,76,panel);
+            if(idx==game_selected){
+                rsxkit_ui_rect(300,y,6,76,0x8EDBFFFFu);
+                rsxkit_ui_rect(1614,y,6,76,0x8EDBFFFFu);
+            }
+            rsxkit_ui_text(350,y+25,games[idx].name,1.25f,0xFFFFFFFFu,64);
+            rsxkit_ui_text(1250,y+27,"X  PLAY",0.85f,0xBBD8FFFFu,24);
+        }
+    }
+    centered(930,library_message,0.9f,0x9EDBFFFFu);
+    centered(990,"UP / DOWN: MOVE     X: OPEN     O: BACK",0.9f,0xFFFFFFFFu);
+}
+
 static void home(void){
     static const char *titles[3]={"GAME LIBRARY","SETTINGS","ABOUT"};
     int i;
@@ -134,17 +211,31 @@ int main(void){
         read_pads(&p);
         if(welcome_screen){
             if(p&4u)welcome_screen=0;
+        }else if(screen_mode==1){
+            if(p&1u){
+                if(game_selected>0)game_selected--;
+                if(game_selected<game_scroll)game_scroll=game_selected;
+            }
+            if(p&2u){
+                if(game_selected+1<game_count)game_selected++;
+                if(game_selected>=game_scroll+7)game_scroll=game_selected-6;
+            }
+            if(p&8u)screen_mode=0;
+            if((p&4u)&&game_count>0){
+                sysProcessExitSpawn2(games[game_selected].eboot,NULL,NULL,NULL,0,1001,SYS_PROCESS_SPAWN_STACK_SIZE_1M);
+                snprintf(library_message,sizeof(library_message),"Could not launch this item directly");
+            }
         }else{
             if(p&16u)selected=(selected+2)%3;
             if(p&32u)selected=(selected+1)%3;
             if(p&8u)welcome_screen=1;
-            /* X selects the highlighted tile. Its full app action is a later feature. */
-            if(p&4u)frame_no++;
+            if((p&4u)&&selected==0){scan_games();screen_mode=1;}
+            else if(p&4u)frame_no++;
         }
         if(!rsxkit_frame_ready())continue;
         rsxkit_frame_begin(0x020817u);
         rsxkit_ui_begin(W,H);
-        if(welcome_screen)splash();else home();
+        if(welcome_screen)splash();else if(screen_mode==1)library_screen();else home();
         rsxkit_ui_end();
         rsxkit_frame_end();
         frame_no++;
