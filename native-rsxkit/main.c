@@ -127,28 +127,46 @@ static void scan_games(void){
 }
 static void library_screen(void){
     int i;
+    const int cols=6, visible_rows=3;
+    const float tile_w=230.0f, tile_h=190.0f, gap_x=25.0f, gap_y=24.0f;
     background();
-    centered(72,"GAME LIBRARY",2.6f,0xFFFFFFFFu);
-    centered(130,"HDD0 / GAMES  -  HDD0 / game  -  DISC",0.9f,0xBBD8FFFFu);
+    centered(62,"GAME LIBRARY",2.5f,0xFFFFFFFFu);
+    centered(118,"YOUR GAMES",0.95f,0xBBD8FFFFu);
     if(game_count==0){
-        centered(430,"NO GAMES FOUND",1.8f,0xFFFFFFFFu);
-        centered(510,"Check that games are installed on the PS3 HDD",0.85f,0xBBD8FFFFu);
+        centered(420,"NO GAMES FOUND",1.8f,0xFFFFFFFFu);
+        centered(500,"Check that games are installed on the PS3 HDD",0.85f,0xBBD8FFFFu);
     }else{
-        for(i=0;i<7 && game_scroll+i<game_count;i++){
-            int idx=game_scroll+i;
-            float y=220.0f+(float)i*94.0f;
-            uint32_t panel=(idx==game_selected)?0x1768BBDCu:0x07152CB8u;
-            rsxkit_ui_rect(300,y,1320,76,panel);
+        for(i=0;i<cols*visible_rows;i++){
+            int idx=game_scroll*cols+i;
+            int col=i%cols, row=i/cols;
+            float x=195.0f+(float)col*(tile_w+gap_x);
+            float y=205.0f+(float)row*(tile_h+gap_y);
+            if(idx>=game_count)break;
             if(idx==game_selected){
-                rsxkit_ui_rect(300,y,6,76,0x8EDBFFFFu);
-                rsxkit_ui_rect(1614,y,6,76,0x8EDBFFFFu);
+                rsxkit_ui_rect(x-5,y-5,tile_w+10,tile_h+10,0x8EDBFFFFu);
+                rsxkit_ui_rect(x,y,tile_w,tile_h,0x1768BBDCu);
+            }else{
+                rsxkit_ui_rect(x,y,tile_w,tile_h,0x07152CE8u);
             }
-            rsxkit_ui_text(350,y+25,games[idx].name,1.25f,0xFFFFFFFFu,64);
-            rsxkit_ui_text(1250,y+27,"X  PLAY",0.85f,0xBBD8FFFFu,24);
+            /* Compact cover-style tile; title remains readable without game artwork. */
+            rsxkit_ui_gradient(x+8,y+8,tile_w-16,112,
+                (idx==game_selected)?0x2468A8FFu:0x17365EFFu,
+                0x0A1B36FFu,0x102A4AFFu,0x061126FFu);
+            rsxkit_ui_text(x+18,y+25,"PS3",1.0f,0xD9EEFFFFu,16);
+            rsxkit_ui_text(x+18,y+133,games[idx].name,0.78f,0xFFFFFFFFu,42);
+            if(idx==game_selected)
+                rsxkit_ui_rect(x+12,y+tile_h-8,tile_w-24,4,0x8EDBFFFFu);
         }
     }
-    centered(930,library_message,0.9f,0x9EDBFFFFu);
-    centered(990,"UP / DOWN: MOVE     X: OPEN     O: BACK",0.9f,0xFFFFFFFFu);
+    /* PS5-like navigation strip along the bottom edge. */
+    rsxkit_ui_rect(0,900,W,180,0x020817E8u);
+    rsxkit_ui_rect(0,900,W,3,0x55B8FFFFu);
+    rsxkit_ui_text(250,965,"HOME",1.0f,0xBBD8FFFFu,16);
+    rsxkit_ui_text(650,965,"GAMES",1.15f,0xFFFFFFFFu,16);
+    rsxkit_ui_rect(645,1004,115,4,0x8EDBFFFFu);
+    rsxkit_ui_text(1050,965,"SETTINGS",1.0f,0xBBD8FFFFu,24);
+    rsxkit_ui_text(1490,965,"ABOUT",1.0f,0xBBD8FFFFu,16);
+    rsxkit_ui_text(650,1030,"D-PAD: MOVE    X: PLAY    O: HOME",0.72f,0x9EDBFFFFu,40);
 }
 
 static void home(void){
@@ -212,14 +230,13 @@ int main(void){
         if(welcome_screen){
             if(p&4u)welcome_screen=0;
         }else if(screen_mode==1){
-            if(p&1u){
-                if(game_selected>0)game_selected--;
-                if(game_selected<game_scroll)game_scroll=game_selected;
-            }
-            if(p&2u){
-                if(game_selected+1<game_count)game_selected++;
-                if(game_selected>=game_scroll+7)game_scroll=game_selected-6;
-            }
+            int row=game_selected/6, col=game_selected%6;
+            if(p&16u){ if(col>0)game_selected--; }
+            if(p&32u){ if(col<5 && game_selected+1<game_count)game_selected++; }
+            if(p&1u){ if(row>0)game_selected-=6; }
+            if(p&2u){ if(game_selected+6<game_count)game_selected+=6; }
+            if(game_selected/6<game_scroll)game_scroll=game_selected/6;
+            if(game_selected/6>=game_scroll+3)game_scroll=game_selected/6-2;
             if(p&8u)screen_mode=0;
             if((p&4u)&&game_count>0){
                 sysProcessExitSpawn2(games[game_selected].eboot,NULL,NULL,NULL,0,1001,SYS_PROCESS_SPAWN_STACK_SIZE_1M);
