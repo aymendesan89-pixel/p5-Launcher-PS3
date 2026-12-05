@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-/* PS5-inspired user hub for PS3 / RSXKit. */
+/* PS5-inspired user hub for PS3 / RSXKit. 1080p-first output, profile hub UI. */
 #include <io/pad.h>
 #include <stdint.h>
 #include <stdlib.h>
