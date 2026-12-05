@@ -306,7 +306,8 @@ static void page(FB*b){
   {"SCAN GAMES","GAME FOLDERS","BACK"},
   {"ALL CONTENT","RECENT ITEMS","BACK"},
   {"PLAYER 1","ADD USER","BACK"},
-  {"DISPLAY","CONTROLLER","ABOUT"}
+  {"DISPLAY","CONTROLLER","ABOUT"},
+  {"OPEN STORE","STORE CONTENT","BACK"}
  };
  background(b);header(b,title[screen-1]);
  for(i=0;i<3;i++){
@@ -318,7 +319,8 @@ static void page(FB*b){
  if(screen==1)label(b,left,h-112,"GAME SCANNER NOT IMPLEMENTED",1,0x00E0B8A0);
  else if(screen==2)label(b,left,h-112,"LIBRARY SCANNER NOT IMPLEMENTED",1,0x00E0B8A0);
  else if(screen==3)label(b,left,h-112,"PROFILE STORAGE NOT IMPLEMENTED",1,0x00E0B8A0);
- else if(screen==4)label(b,left,h-112,"SETTINGS CONTROLS NOT IMPLEMENTED",1,0x00E0B8A0);\n else label(b,left,h-112,"STORE LINKS NOT IMPLEMENTED",1,0x00E0B8A0);
+ else if(screen==4)label(b,left,h-112,"SETTINGS CONTROLS NOT IMPLEMENTED",1,0x00E0B8A0);
+ else label(b,left,h-112,"STORE LINKS NOT IMPLEMENTED",1,0x00E0B8A0);
 }
 int main(int argc,char**argv){
  int cur=0,i,init_error=0,pad_ready,rsx_healthy=1;uint32_t previous=0;unsigned int up_hold=0,down_hold=0,left_hold=0,right_hold=0;(void)argc;(void)argv;
