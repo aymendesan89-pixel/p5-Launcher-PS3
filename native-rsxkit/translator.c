@@ -2,6 +2,7 @@
 #include "translator.h"
 
 #include <curl/curl.h>
+#include <net/net.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -16,6 +17,7 @@ typedef struct {
 } response_buffer;
 
 static int curl_ready = 0;
+static int net_ready = 0;
 static char last_error[160] = "Translator is ready";
 
 static size_t receive_body(char *ptr, size_t size, size_t count, void *userdata)
@@ -160,9 +162,21 @@ static int extract_translated_text(const char *json, char *out, size_t cap)
 
 int translator_init(void)
 {
-    CURLcode rc = curl_global_init(CURL_GLOBAL_DEFAULT);
+    s32 net_rc;
+    CURLcode rc;
+    if (!net_ready) {
+        net_rc = netInitialize();
+        if (net_rc != 0) {
+            snprintf(last_error, sizeof(last_error), "PS3 network init failed: %d", (int)net_rc);
+            return -1;
+        }
+        net_ready = 1;
+    }
+    rc = curl_global_init(CURL_GLOBAL_DEFAULT);
     if (rc != CURLE_OK) {
         snprintf(last_error, sizeof(last_error), "curl init failed: %d", (int)rc);
+        netDeinitialize();
+        net_ready = 0;
         return -1;
     }
     curl_ready = 1;
@@ -175,6 +189,10 @@ void translator_shutdown(void)
     if (curl_ready) {
         curl_global_cleanup();
         curl_ready = 0;
+    }
+    if (net_ready) {
+        netDeinitialize();
+        net_ready = 0;
     }
 }
 
