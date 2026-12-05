@@ -285,6 +285,17 @@ static void tile_art(FB*b,int x,int y,int size,int kind,int active){
    else if(dy==0)box(b,cx+dx*r*3/4,cy-t,r/5,t*2,0x006CA9FF);
    else draw_line(b,cx+dx*r/2,cy+dy*r/2,cx+dx*r*3/4,cy+dy*r*3/4,t*2,0x006CA9FF);
   }
+ }else if(kind==4){
+  /* PlayStation Store shopping bag: blue bag, white PS mark, twin handles. */
+  draw_line(b,cx-r/2,cy-r/2,cx-r/3,cy-r*5/6,t*3,white);
+  draw_line(b,cx-r/3,cy-r*5/6,cx+r/3,cy-r*5/6,t*3,white);
+  draw_line(b,cx+r/3,cy-r*5/6,cx+r/2,cy-r/2,t*3,white);
+  filled_triangle(b,cx-r*3/4,cy-r/2,cx+r*3/4,cy-r/2,cx+r*2/3,cy+r*3/4,0x001AA9F5);
+  filled_triangle(b,cx-r*3/4,cy-r/2,cx+r*2/3,cy+r*3/4,cx-r*2/3,cy+r*3/4,0x000D78D5);
+  draw_line(b,cx-r/5,cy-r/3,cx-r/5,cy+r/2,t*3,white);
+  draw_line(b,cx-r/5,cy-r/3,cx+r/4,cy-r/5,t*3,white);
+  draw_line(b,cx+r/4,cy-r/5,cx+r/4,cy+r/8,t*3,white);
+  draw_line(b,cx+r/4,cy+r/8,cx-r/5,cy+r/5,t*3,white);
  }else{
   /* PlayStation PS mark in white with a blue underline. */
   draw_line(b,cx-r/3,cy-r*3/4,cx-r/3,cy+r*3/4,t*4,white);
@@ -347,9 +358,10 @@ static void dashboard(FB*b){
  int cardw=w*192/1920,cardh=h*400/1080,selw=w*238/1920,selh=h*440/1080;
  int gap=w*22/1920,total=cardw*4+selw+gap*4,startx=(w-total)/2;
  int card_y=h*52/100;
- const char*nav[5]={"HOME","GAMES","LIBRARY","USERS","SETTINGS"};
- const char*names[5]={"GAMES","LIBRARY","USERS","SETTINGS","PLAYSTATION"};
- const char*subs[5]={"PLAY YOUR GAMES","GAMES AND APPS","CHOOSE PROFILE","CUSTOMIZE","PLAYSTATION STORE"};
+ const char*nav[5]={"USERS","STORE","GAMES","LIBRARY","SETTINGS"};
+ const char*names[5]={"SETTINGS","LIBRARY","GAMES","STORE","USERS"};
+ const char*subs[5]={"CONFIGURE SYSTEM","GAMES AND APPS","PLAY YOUR GAMES","PLAYSTATION STORE","CHOOSE PROFILE"};
+ const int art_kind[5]={3,1,0,4,2};
  char clockbuf[40]="12:00  SAT 05 DEC";
  time_t now=time(NULL);struct tm *tmv=localtime(&now);
  background(b);
@@ -395,7 +407,7 @@ static void dashboard(FB*b){
     }
     round_box(b,x,y,cw,ch,rad,i==selected?0xD00E57B8:0xB0102E63);
     box(b,x+rad,y,cw-2*rad,2*scale,i==selected?0x007CC4FF:0x385A8FC0);
-    tile_art(b,x+cw/2-cw*34/100,y+ch*20/100,cw*68/100,i,i==selected);
+    tile_art(b,x+cw/2-cw*34/100,y+ch*20/100,cw*68/100,art_kind[i],i==selected);
     label(b,x+cw/2-(int)strlen(names[i])*6*scale,y+ch*67/100,names[i],2*scale,0x00FFFFFF);
     label(b,x+cw/2-(int)strlen(subs[i])*3*scale,y+ch*77/100,subs[i],1*scale,0x00D6E9FF);
    }
