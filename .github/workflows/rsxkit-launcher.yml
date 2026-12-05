@@ -1,0 +1,85 @@
+name: RSXKit launcher integration build
+
+on:
+  push:
+    branches: [ rsxkit-launcher-integration, ps5-premium-v2, ps5-user-hub-1080p ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-rsxkit-launcher:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout integration branch
+        uses: actions/checkout@v4
+
+      - name: Install host dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends curl ca-certificates make git libelf-dev software-properties-common librsvg2-bin imagemagick python3
+          sudo add-apt-repository -y multiverse
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends nvidia-cg-toolkit libcg
+
+      - name: Generate premium SVG icon atlas
+        run: |
+          set -euo pipefail
+          python3 tools/build_icon_header.py
+          test -s native-rsxkit/icons.h
+
+      - name: Download PS3 toolchain
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 \
+            "https://github.com/ps3dev/ps3toolchain/releases/download/2026-06-09/ps3dev-92534e60-ubuntu-latest.tar.gz" \
+            --output "$RUNNER_TEMP/ps3dev.tar.gz"
+          mkdir -p "$GITHUB_WORKSPACE/toolchain"
+          tar -xzf "$RUNNER_TEMP/ps3dev.tar.gz" -C "$GITHUB_WORKSPACE/toolchain"
+          test -d "$GITHUB_WORKSPACE/toolchain/ps3dev"
+
+      - name: Build PSL1GHT SDK
+        env:
+          PS3DEV: ${{ github.workspace }}/toolchain/ps3dev
+          PSL1GHT: ${{ github.workspace }}/toolchain/psl1ght-sdk
+        run: |
+          set -euo pipefail
+          export PATH="$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin:$PATH"
+          git clone https://github.com/ps3dev/PSL1GHT.git "$GITHUB_WORKSPACE/PSL1GHT"
+          git -C "$GITHUB_WORKSPACE/PSL1GHT" checkout dd4e8c9be744e3273d665c393fa6d97a87402e2e
+          cd "$GITHUB_WORKSPACE/PSL1GHT"
+          make install-ctrl
+          make -j2
+          make install
+
+      - name: Fetch and build RSXKit
+        env:
+          PS3DEV: ${{ github.workspace }}/toolchain/ps3dev
+          PSL1GHT: ${{ github.workspace }}/toolchain/psl1ght-sdk
+        run: |
+          set -euo pipefail
+          export PATH="$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin:$PATH"
+          git clone --depth 1 https://github.com/ricowp81/rsxkit.git "$GITHUB_WORKSPACE/rsxkit"
+          sed -i "s/-Werror/-Wno-error=address/" "$GITHUB_WORKSPACE/rsxkit/Makefile"
+          make -C "$GITHUB_WORKSPACE/rsxkit" V=1
+          test -s "$GITHUB_WORKSPACE/rsxkit/build/librsxkit.a"
+
+      - name: Build PS5-style launcher PKG with RSXKit
+        env:
+          PS3DEV: ${{ github.workspace }}/toolchain/ps3dev
+          PSL1GHT: ${{ github.workspace }}/toolchain/psl1ght-sdk
+          RSXKIT_DIR: ${{ github.workspace }}/rsxkit
+        run: |
+          set -euo pipefail
+          export PATH="$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin:$PATH"
+          make -C "$GITHUB_WORKSPACE/native-rsxkit" clean
+          make -C "$GITHUB_WORKSPACE/native-rsxkit" V=1 pkg
+          test -s "$GITHUB_WORKSPACE/native-rsxkit/p5-rsxkit-launcher.pkg"
+
+      - name: Upload RSXKit launcher PKG
+        uses: actions/upload-artifact@v4
+        with:
+          name: p5-rsxkit-launcher-pkg
+          path: native-rsxkit/p5-rsxkit-launcher.pkg
+          if-no-files-found: error
