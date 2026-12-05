@@ -10,6 +10,7 @@
 #include <sys/process.h>
 #include <sysutil/sysutil.h>
 #include <sysutil/video.h>
+#include <sysutil/osk.h>
 #include <rsxkit/rsxkit.h>
 #include <rsxkit/ui.h>
 
@@ -25,14 +26,77 @@ static volatile int running=1;
 static uint32_t previous=0;
 static unsigned frame_no=0;
 static int screen=0; /* 0 welcome, 1 profiles, 2 name/avatar editor, 3 selected user */
-static int selected=0, avatar=0, key_index=0, user_count=0;
+static int selected=0, avatar=0, user_count=0;
+static int editor_action=0;
 static char new_name[NAME_LEN+1];
-static int name_len=0;
+static volatile int osk_event=0;
+static int osk_open=0;
+static oskCallbackReturnParam osk_result;
+static u16 osk_message[]={'E','n','t','e','r',' ','p','r','o','f','i','l','e',' ','n','a','m','e',0};
+static u16 osk_start_text[NAME_LEN+1];
 static struct { char name[NAME_LEN+1]; int avatar; } users[MAX_USERS];
 
-static const char *keys[30]={"A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z","SPACE","DEL","SAVE","CANCEL"};
 
-static void sysutil_cb(uint64_t s,uint64_t p,void*u){(void)p;(void)u;if(s==SYSUTIL_EXIT_GAME)running=0;}
+static void sysutil_cb(uint64_t s,uint64_t p,void*u){
+    (void)p;(void)u;
+    if(s==SYSUTIL_EXIT_GAME)running=0;
+    else if(s==SYSUTIL_OSK_DONE)osk_event=1;
+    else if(s==SYSUTIL_OSK_INPUT_CANCELED)osk_event=2;
+}
+static int open_ps3_keyboard(void){
+    oskParam param;
+    oskInputFieldInfo input;
+    int i;
+    memset(&param,0,sizeof(param));
+    memset(&input,0,sizeof(input));
+    memset(osk_start_text,0,sizeof(osk_start_text));
+    for(i=0;i<NAME_LEN && new_name[i];i++)osk_start_text[i]=(u16)(unsigned char)new_name[i];
+    param.allowedPanels=OSK_PANEL_TYPE_DEFAULT|OSK_PANEL_TYPE_ENGLISH|OSK_PANEL_TYPE_ALPHABET;
+    param.firstViewPanel=OSK_PANEL_TYPE_ENGLISH;
+    param.controlPoint.x=0.0f;
+    param.controlPoint.y=0.0f;
+    param.prohibitFlags=0;
+    input.message=osk_message;
+    input.startText=osk_start_text;
+    input.maxLength=NAME_LEN;
+    osk_event=0;
+    osk_open=1;
+    oskSetInitialInputDevice(OSK_DEVICE_PAD);
+    oskSetKeyLayoutOption(OSK_FULLKEY_PANEL);
+    if(oskLoadAsync((sys_mem_container_t)0xFFFFFFFFu,&param,&input)!=0){
+        osk_open=0;
+        return -1;
+    }
+    return 0;
+}
+static void finish_ps3_keyboard(void){
+    int i,n=0;
+    if(osk_event==1){
+        memset(&osk_result,0,sizeof(osk_result));
+        if(oskGetInputText(&osk_result)==0 && osk_result.res==OSK_OK && osk_result.str){
+            for(i=0;i<osk_result.len && n<NAME_LEN;i++){
+                u16 ch=osk_result.str[i];
+                if(ch>=32 && ch<=126)new_name[n++]=(char)ch;
+                else if(ch>=160 && n<NAME_LEN)new_name[n++]='?';
+            }
+            new_name[n]='\0';
+        }
+        oskUnloadAsync(&osk_result);
+    }else if(osk_event==2){
+        oskUnloadAsync(NULL);
+    }
+    if(osk_event){osk_event=0;osk_open=0;}
+}
+static void save_profile(void){
+    if(!new_name[0] || user_count>=MAX_USERS)return;
+    strncpy(users[user_count].name,new_name,NAME_LEN);
+    users[user_count].name[NAME_LEN]='\0';
+    users[user_count].avatar=avatar;
+    user_count++;
+    selected=user_count-1;
+    save_users();
+    screen=1;
+}
 static void read_pads(uint32_t *pressed){
     padInfo2 info; uint32_t b=0; int i; *pressed=0;
     if(ioPadGetInfo2(&info)!=0)return;
@@ -135,21 +199,25 @@ static void profiles(void){
     centered(850,"LEFT / RIGHT  MOVE     X  SELECT     O  BACK",1.0f,0xB9D5F4FFu);
 }
 static void editor(void){
-    int i;background((float)frame_no/60.0f);
+    int i;
+    const char *actions[3]={"OPEN PS3 KEYBOARD","SAVE PROFILE","CANCEL"};
+    background((float)frame_no/60.0f);
     centered(125,"CREATE NEW USER",2.4f,0xF6FAFFFFu);
-    centered(195,"ENTER A NAME AND PICK AN AVATAR",1.1f,0xA9CFFFFFu);
-    circle(W*.5f,345,74,0x10264AFFu);avatar_draw(W*.5f,345,68,avatar,1);
-    centered(465,"AVATAR PREVIEW",1.25f,0xD0E6FFFFu);
-    rect(W*.5f-300,535,600,66,0x10264AE8u);ring(W*.5f,568,8,2,0x72C9FFFFu);
-    rsxkit_ui_text(W*.5f-270,558,new_name[0]?new_name:"TYPE NAME BELOW",1.55f,0xFFFFFFFFu,20);
-    for(i=0;i<30;i++){
-        int row=i/10,col=i%10;float x=W*.5f-450.0f+(float)col*100.0f,y=660.0f+(float)row*82.0f;
-        uint32_t c=(i==key_index)?0x3476BFFFu:0x112447D0u;
-        circle(x,y,27,c);ring(x,y,28,1.3f,(i==key_index)?0xA8E6FFFFu:0x4779B0AAu);
-        rsxkit_ui_text(x-25,y-10,keys[i],1.25f,0xFFFFFFFFu,7);
+    centered(195,"USE THE ORIGINAL PLAYSTATION 3 KEYBOARD",1.15f,0xA9CFFFFFu);
+    circle(W*.5f,340,74,0x10264AFFu);avatar_draw(W*.5f,340,68,avatar,1);
+    centered(455,"AVATAR PREVIEW  -  UP / DOWN TO CHANGE",1.15f,0xD0E6FFFFu);
+    rect(W*.5f-330,520,660,82,0x10264AFFu);
+    ring(W*.5f,561,8,2,0x72C9FFFFu);
+    rsxkit_ui_text(W*.5f-290,550,new_name[0]?new_name:"NO NAME ENTERED",1.65f,0xFFFFFFFFu,NAME_LEN);
+    for(i=0;i<3;i++){
+        float x=W*.5f-360.0f+(float)i*360.0f;
+        uint32_t fill=(i==editor_action)?0x3476BFFFu:0x112447D0u;
+        rect(x-145,690,290,76,fill);
+        ring(x,728,34,2.0f,(i==editor_action)?0xB6EDFFFFu:0x4779B0AAu);
+        centered(718,actions[i],1.0f,(i==editor_action)?0xFFFFFFFFu:0xC5DFFFFFu);
     }
-    centered(930,"LEFT / RIGHT: MOVE   UP / DOWN: ROW   X: SELECT   O: BACK",1.15f,0xFFFFFFFFu);
-    centered(985,"TO SAVE: MOVE TO SAVE (BOTTOM ROW) THEN PRESS X",1.2f,0x8FE7FFFFu);
+    centered(865,"LEFT / RIGHT: CHOOSE   UP / DOWN: AVATAR   X: CONFIRM",1.15f,0xFFFFFFFFu);
+    centered(920,"THE SAVE PROFILE BUTTON STORES THE USER ON THIS PS3",1.0f,0x8FE7FFFFu);
 }
 static void selected_user(void){
     background((float)frame_no/60.0f);
@@ -167,31 +235,27 @@ int main(void){
     rc=rsxkit_ui_init();if(rc!=RSXKIT_OK){printf("rsxkit_ui_init failed: %d\n",rc);rsxkit_shutdown();ioPadEnd();return 2;}
     load_users();selected=0;
     while(running){
-        uint32_t p=0;sysUtilCheckCallback();read_pads(&p);
+        uint32_t p=0;sysUtilCheckCallback();if(osk_event)finish_ps3_keyboard();read_pads(&p);
         if(screen==0){if(p&4u)screen=1;}
         else if(screen==1){
             int max=user_count; /* final slot is Add */
             if((p&16u)&&max>0)selected=(selected+max)%(max+1);
             if((p&32u))selected=(selected+1)%(max+1);
             if(p&8u)screen=0;
-            if(p&4u){if(selected==user_count){if(user_count<MAX_USERS){screen=2;avatar=0;name_len=0;new_name[0]='\0';key_index=0;}}else screen=3;}
+            if(p&4u){if(selected==user_count){if(user_count<MAX_USERS){screen=2;avatar=0;new_name[0]='\0';editor_action=0;}}else screen=3;}
         }else if(screen==2){
-            if(p&16u)key_index=(key_index+29)%30;
-            if(p&32u)key_index=(key_index+1)%30;
-            if(p&1u)key_index=(key_index+20)%30;
-            if(p&2u)key_index=(key_index+10)%30;
-            if(p&8u){screen=1;}
-            if(p&4u){
-                if(key_index<26&&name_len<NAME_LEN){new_name[name_len++]=keys[key_index][0];new_name[name_len]='\0';}
-                else if(key_index==26&&name_len<NAME_LEN){new_name[name_len++]=' ';new_name[name_len]='\0';}
-                else if(key_index==27&&name_len>0){new_name[--name_len]='\0';}
-                else if(key_index==28&&name_len>0&&user_count<MAX_USERS){
-                    strncpy(users[user_count].name,new_name,NAME_LEN);users[user_count].name[NAME_LEN]='\0';
-                    users[user_count].avatar=avatar;user_count++;selected=user_count-1;save_users();screen=1;
-                }else if(key_index==29)screen=1;
+            if(!osk_open){
+                if(p&16u)editor_action=(editor_action+2)%3;
+                if(p&32u)editor_action=(editor_action+1)%3;
+                if(p&1u)avatar=(avatar+7)%8;
+                if(p&2u)avatar=(avatar+1)%8;
+                if(p&8u)screen=1;
+                if(p&4u){
+                    if(editor_action==0)open_ps3_keyboard();
+                    else if(editor_action==1)save_profile();
+                    else screen=1;
+                }
             }
-            if(p&32u){} /* avatar selection is handled by dedicated shoulder-free sequence below */
-            /* Keep D-pad navigation dedicated to the on-screen keyboard. */
         }else if(screen==3){if(p&8u)screen=1;}
         if(!rsxkit_frame_ready())continue;
         rsxkit_frame_begin(0x030611u);rsxkit_ui_begin(W,H);
