@@ -10,7 +10,6 @@
 #include <io/pad.h>
 #include <rsx/gcm_sys.h>
 #include <rsx/rsx.h>
-#include <audio/audio.h>
 #include <math.h>
 
 #define CB_SIZE 0x100000
@@ -26,17 +25,8 @@ static volatile int running=1;
 static int selected=0, screen=0, page_selected=0;
 static uint32_t pitch;
 static int flip_pending=0;
-static int quick_menu=0, quick_selected=0, music_enabled=1;
-static int audio_ready=0;
-static u32 audio_port=0, audio_write_block=1;
-static audioPortConfig audio_cfg;
-static float music_phase=0.0f, sfx_phase=0.0f;
-static int sfx_samples=0;
-static float sfx_frequency=1100.0f;
-static unsigned int music_sample=0;
+static int quick_menu=0, quick_selected=0, music_enabled=0;
 static unsigned int anim_frame=0;
-static float sine_lut[256];
-static uint32_t music_phase_q=0, tone_phase_q=0;
 
 static void callback(uint64_t s,uint64_t p,void*u){(void)p;(void)u;if(s==SYSUTIL_EXIT_GAME)running=0;}
 /* Never park the RSX on gcmSetWaitFlip: poll on the PPU with a hard timeout. */
@@ -175,106 +165,75 @@ static void header(FB*b,const char*name){
  box(b,left,top+34,b->w-left*2,2,0x0030405A);
  label(b,left,b->h-58,"CIRCLE BACK",1,0x0096A0B5);
 }
+static void filled_circle(FB*b,int cx,int cy,int r,uint32_t color){
+ int yy,dx;
+ for(yy=-r;yy<=r;yy++){dx=(int)sqrtf((float)(r*r-yy*yy));box(b,cx-dx,cy+yy,dx*2+1,1,color);}
+}
 static void tile_art(FB*b,int x,int y,int size,int kind,int active){
- uint32_t glow=active?0x00EAF6FF:0x00BBD8FF;
- int mid=x+size/2,cy=y+size/2,t=size/10;
+ uint32_t fg=active?0x00F4FAFF:0x00DCEBFF, bg=active?0x00152F68:0x000C1A36;
+ int cx=x+size/2,cy=y+size/2,t=size/15;
+ if(t<3)t=3;
  if(kind==0){
-  /* Gamepad silhouette, matching the supplied SVG concept. */
-  draw_line(b,mid-size/3,cy+size/8,mid-size/4,cy-size/8,t*2,glow);
-  draw_line(b,mid-size/4,cy-size/8,mid+size/4,cy-size/8,t*2,glow);
-  draw_line(b,mid+size/4,cy-size/8,mid+size/3,cy+size/8,t*2,glow);
-  draw_line(b,mid-size/3,cy+size/8,mid-size/3,cy+size/4,t*2,glow);
-  draw_line(b,mid+size/3,cy+size/8,mid+size/3,cy+size/4,t*2,glow);
-  box(b,mid-size/4,cy-size/5,t/2,size/3,glow);
-  box(b,mid-size/3,cy-size/10,size/3,t/2,glow);
-  box(b,mid+size/7,cy-size/4,t,t,glow);
-  box(b,mid+size/4,cy-size/8,t,t,glow);
-  box(b,mid+size/7,cy+size/12,t,t,glow);
-  box(b,mid+size/4,cy+size/8,t,t,glow);
+  draw_line(b,cx-size/3,cy-size/10,cx-size/4,cy-size/3,t*3,fg);
+  draw_line(b,cx-size/4,cy-size/3,cx+size/4,cy-size/3,t*3,fg);
+  draw_line(b,cx+size/4,cy-size/3,cx+size/3,cy-size/10,t*3,fg);
+  draw_line(b,cx-size/3,cy-size/10,cx-size*2/5,cy+size/3,t*3,fg);
+  draw_line(b,cx-size*2/5,cy+size/3,cx-size/4,cy+size/4,t*3,fg);
+  draw_line(b,cx-size/4,cy+size/4,cx-size/6,cy+size/8,t*3,fg);
+  draw_line(b,cx+size/3,cy-size/10,cx+size*2/5,cy+size/3,t*3,fg);
+  draw_line(b,cx+size*2/5,cy+size/3,cx+size/4,cy+size/4,t*3,fg);
+  draw_line(b,cx+size/4,cy+size/4,cx+size/6,cy+size/8,t*3,fg);
+  box(b,cx-size/4,cy-size/12,t/2,size/3,fg);
+  box(b,cx-size/4-t/3,cy,t,size/2,fg);
+  filled_circle(b,cx+size/5,cy-size/12,t,fg);
+  filled_circle(b,cx+size/3,cy+size/12,t,fg);
+  filled_circle(b,cx+size/5,cy+size/5,t,fg);
+  filled_circle(b,cx+size/12,cy+size/12,t,fg);
  }else if(kind==1){
-  /* Library: two rows of book/app tiles. */
-  box(b,mid-size/3,cy-size/3,size/4,size/4,glow);
-  box(b,mid+size/12,cy-size/3,size/4,size/4,glow);
-  box(b,mid-size/3,cy+size/12,size/4,size/4,glow);
-  box(b,mid+size/12,cy+size/12,size/4,size/4,glow);
+  round_box(b,cx-size/3,cy-size/3,size*2/3,size*2/3,size/18,fg);
+  round_box(b,cx-size/3+t,cy-size/3+t,size*2/3-2*t,size*2/3-2*t,size/22,bg);
+  for(int k=-1;k<=1;k++){
+   box(b,cx-size/4,cy+k*size/5,t*2,t*2,fg);
+   box(b,cx+size/4-t,cy+k*size/5,t*2,t*2,fg);
+  }
+  draw_line(b,cx-size/12,cy-size/6,cx+size/6,cy,t,fg);
+  draw_line(b,cx+size/6,cy,cx-size/12,cy+size/6,t,fg);
+  draw_line(b,cx-size/12,cy+size/6,cx-size/12,cy-size/6,t,fg);
  }else if(kind==2){
-  /* User silhouettes: two heads and shoulders. */
-  box(b,mid-size/5,cy-size/3,size/5,size/5,glow);
-  box(b,mid+size/10,cy-size/4,size/6,size/6,glow);
-  draw_line(b,mid-size/3,cy+size/4,mid-size/4,cy-size/12,t,glow);
-  draw_line(b,mid-size/4,cy-size/12,mid+size/5,cy-size/12,t,glow);
-  draw_line(b,mid+size/5,cy-size/12,mid+size/4,cy+size/4,t,glow);
-  draw_line(b,mid-size/3,cy+size/4,mid+size/4,cy+size/4,t,glow);
-  draw_line(b,mid+size/12,cy+size/12,mid+size/3,cy+size/12,t/2,glow);
-  draw_line(b,mid+size/3,cy+size/12,mid+size/3,cy+size/4,t/2,glow);
+  filled_circle(b,cx-size/8,cy-size/5,size/9,fg);
+  filled_circle(b,cx+size/5,cy-size/4,size/10,fg);
+  round_box(b,cx-size/3,cy+size/10,size/2,size/3,size/7,fg);
+  round_box(b,cx+size/12,cy+size/12,size/3,size/4,size/7,fg);
+  box(b,cx-size/3+size/10,cy+size/10,size/2-size/5,size/7,bg);
+  box(b,cx+size/12+size/10,cy+size/12,size/3-size/5,size/7,bg);
  }else if(kind==3){
-  /* Settings gear with a clear central ring. */
-  box(b,mid-size/5,cy-size/5,size*2/5,size*2/5,glow);
-  box(b,mid-size/10,cy-size/10,size/5,size/5,0x000C1A36);
-  box(b,mid-size/12,cy-size/3,size/6,size/8,glow);
-  box(b,mid-size/12,cy+size*5/24,size/6,size/8,glow);
-  box(b,mid-size/3,cy-size/12,size/8,size/6,glow);
-  box(b,mid+size*5/24,cy-size/12,size/8,size/6,glow);
+  filled_circle(b,cx,cy,size/4,fg);
+  filled_circle(b,cx,cy,size/8,bg);
+  box(b,cx-t,cy-size/3,t*2,size/6,fg);
+  box(b,cx-t,cy+size/6,t*2,size/6,fg);
+  box(b,cx-size/3,cy-t,size/6,t*2,fg);
+  box(b,cx+size/6,cy-t,size/6,t*2,fg);
+  draw_line(b,cx-size/4,cy-size/4,cx-size/3,cy-size/3,t*2,fg);
+  draw_line(b,cx+size/4,cy-size/4,cx+size/3,cy-size/3,t*2,fg);
+  draw_line(b,cx-size/4,cy+size/4,cx-size/3,cy+size/3,t*2,fg);
+  draw_line(b,cx+size/4,cy+size/4,cx+size/3,cy+size/3,t*2,fg);
  }else{
-  /* PlayStation Store mark: upright P and curved S-like strokes. */
-  draw_line(b,mid-size/5,cy-size/3,mid-size/5,cy+size/3,t,glow);
-  draw_line(b,mid-size/5,cy-size/3,mid+size/8,cy-size/4,t,glow);
-  draw_line(b,mid+size/8,cy-size/4,mid+size/8,cy+size/10,t,glow);
-  draw_line(b,mid+size/8,cy+size/10,mid-size/5,cy+size/5,t,glow);
-  draw_line(b,mid+size/5,cy+size/8,mid+size/3,cy+size/5,t,glow);
-  draw_line(b,mid+size/3,cy+size/5,mid+size/5,cy+size/3,t,glow);
+  draw_line(b,cx-size/7,cy-size/3,cx-size/7,cy+size/3,t*2,fg);
+  draw_line(b,cx-size/7,cy-size/3,cx+size/6,cy-size/4,t*2,fg);
+  draw_line(b,cx+size/6,cy-size/4,cx+size/6,cy+size/20,t*2,fg);
+  draw_line(b,cx+size/6,cy+size/20,cx-size/7,cy+size/8,t*2,fg);
+  draw_line(b,cx-size/3,cy+size/4,cx+size/12,cy+size/8,t,fg);
+  draw_line(b,cx+size/12,cy+size/8,cx+size/3,cy+size/5,t,fg);
+  draw_line(b,cx+size/3,cy+size/5,cx+size/5,cy+size/3,t,fg);
  }
 }
 
-/* Optional original ambient audio and short navigation tones. */
-static int audio_init(void){
- audioPortParam p;
- if(audioInit()!=0)return 0;
- memset(&p,0,sizeof(p));
- p.numChannels=AUDIO_PORT_2CH; p.numBlocks=AUDIO_BLOCK_8;
- p.attrib=0; p.level=0.45f;
- if(audioPortOpen(&p,&audio_port)!=0){audioQuit();return 0;}
- if(audioGetPortConfig(audio_port,&audio_cfg)!=0){audioPortClose(audio_port);audioQuit();return 0;}
- audio_write_block=1;
- {int k;for(k=0;k<256;k++)sine_lut[k]=sinf(6.2831853f*(float)k/256.0f);}
- if(audioPortStart(audio_port)!=0){audioPortClose(audio_port);audioQuit();return 0;}
- audio_ready=1; return 1;
-}
-static void play_nav_tone(int confirm){
- sfx_frequency=confirm?880.0f:660.0f; sfx_phase=0.0f;
- sfx_samples=confirm?3000:1500;
-}
-static void audio_pump(void){
- int guard=0;
- if(!audio_ready || audioGetPortConfig(audio_port,&audio_cfg)!=0)return;
- while(audio_write_block!=audio_cfg.readIndex && guard++<7){
-  float *out=(float*)(uintptr_t)audio_cfg.audioDataStart+(audio_write_block*2*AUDIO_BLOCK_SAMPLES);
-  int i;
-  for(i=0;i<AUDIO_BLOCK_SAMPLES;i++){
-   float sample=0.0f;
-   if(music_enabled){
-    static const uint32_t inc[4]={9838265u,11718030u,13153337u,8778630u};
-    unsigned int section=(music_sample/144000u)%4u;
-    music_phase_q+=inc[section];
-    sample=0.020f*sine_lut[(music_phase_q>>24)&255u]+0.009f*sine_lut[(music_phase_q>>23)&255u];
-   }
-   if(sfx_samples>0){
-    tone_phase_q+=(uint32_t)(sfx_frequency*89.478485f);
-    sample+=0.055f*((float)sfx_samples/3000.0f)*sine_lut[(tone_phase_q>>24)&255u];
-    sfx_samples--;
-   }
-   if(sample>0.12f)sample=0.12f;
-   if(sample< -0.12f)sample=-0.12f;
-   out[i*2]=sample; out[i*2+1]=sample; music_sample++;
-  }
-  audio_write_block=(audio_write_block+1)%AUDIO_BLOCK_8;
-  if(audioGetPortConfig(audio_port,&audio_cfg)!=0)break;
- }
-}
-static void audio_shutdown(void){
- if(!audio_ready)return;
- audioPortStop(audio_port); audioPortClose(audio_port); audioQuit(); audio_ready=0;
-}
+/* Audio intentionally disabled: silent launcher, no startup music or button tones. */
+static int audio_init(void){return 0;}
+static void play_nav_tone(int confirm){(void)confirm;}
+static void audio_pump(void){}
+static void audio_shutdown(void){}
+
 static void quick_menu_draw(FB*b){
  int x=b->w*36/100,y=b->h*35/100,w=b->w*28/100,h=b->h*30/100;
  box(b,x,y,w,h,0x00101D3B); box(b,x,y,w,4,0x0048A8FF);
@@ -415,7 +374,6 @@ int main(int argc,char**argv){
     }
    }
   }
-  audio_pump();
   if(screen==0)dashboard(&fb[cur]);else page(&fb[cur]);
   if(quick_menu)quick_menu_draw(&fb[cur]);
   if(!present(fb[cur].id)){rsx_healthy=0;break;}
@@ -424,7 +382,7 @@ int main(int argc,char**argv){
      which would unnecessarily reduce the dashboard refresh rate. */
   sysUtilCheckCallback();
  }
- sysUtilUnregisterCallback(SYSUTIL_EVENT_SLOT0);audio_shutdown();if(pad_ready)ioPadEnd();
+ sysUtilUnregisterCallback(SYSUTIL_EVENT_SLOT0);if(pad_ready)ioPadEnd();
  if(rsx_healthy && wait_flip()){
   rsxFinish(ctx,1);ctx=NULL;
   for(i=0;i<NBUF;i++)if(fb[i].p){rsxFree(fb[i].p);fb[i].p=NULL;}
