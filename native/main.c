@@ -99,10 +99,70 @@ static const uint8_t glyph[36][5]={
 {62,81,73,69,62},{0,66,127,64,0},{66,97,81,73,70},{33,65,69,75,49},{24,20,18,127,16},{39,69,69,69,57},{60,74,73,73,48},{1,113,9,5,3},{54,73,73,73,54},{6,73,73,41,30}};
 static int gi(char c){if(c>='A'&&c<='Z')return c-'A';if(c>='0'&&c<='9')return 26+c-'0';return -1;}
 static void label(FB*b,int x,int y,const char*s,int z,uint32_t col){while(*s){int n=gi(*s++),a,r;if(n<0){x+=4*z;continue;}for(a=0;a<5;a++)for(r=0;r<7;r++)if(glyph[n][a]&(1<<r))box(b,x+a*z,y+r*z,z,z,col);x+=6*z;}}
+static void draw_line(FB*b,int x0,int y0,int x1,int y1,int thick,uint32_t color){
+ int dx=abs(x1-x0),sx=x0<x1?1:-1,dy=-abs(y1-y0),sy=y0<y1?1:-1,err=dx+dy;
+ for(;;){
+  box(b,x0-thick/2,y0-thick/2,thick,thick,color);
+  if(x0==x1&&y0==y1)break;
+  {int e2=2*err;if(e2>=dy){err+=dy;x0+=sx;}if(e2<=dx){err+=dx;y0+=sy;}}
+ }
+}
+static int wave_y(int x,int base,int amp,int period,int phase){
+ int p=(x+phase)%period,t;
+ if(p<0)p+=period;
+ t=(p<period/2)?p*2:(period-p)*2;
+ return base+(t*amp)/period-amp/2;
+}
+static void draw_wave(FB*b,int base,int amp,int period,int phase,int thick,uint32_t color){
+ int x,px=0,py=wave_y(0,base,amp,period,phase);
+ for(x=4;x<=b->w;x+=4){
+  int yy=wave_y(x,base,amp,period,phase);
+  draw_line(b,px,py,x,yy,thick,color);
+  px=x;py=yy;
+ }
+}
 static void background(FB*b){
- box(b,0,0,b->w,b->h,0x00070B18);
- box(b,0,0,b->w,b->h/2,0x000B1530);
- box(b,0,0,5,b->h,0x006C8CFF);
+ int y,x;
+ /* Deep navy-to-blue vertical gradient. */
+ for(y=0;y<b->h;y++){
+  int t=(y*100)/b->h;
+  int r=3+(t*3)/100,g=7+(t*12)/100,bl=25+(t*45)/100;
+  uint32_t c=(uint32_t)((r<<16)|(g<<8)|bl);
+  box(b,0,y,b->w,1,c);
+ }
+ /* Subtle blue atmospheric glow behind the dashboard. */
+ box(b,0,b->h/3,b->w,b->h/3,0x00091435);
+ /* Small distant stars, deterministic and inexpensive to render. */
+ for(x=0;x<42;x++){
+  int sx=(x*197+83)%b->w,sy=(x*113+41)%(b->h*3/4);
+  int sz=(x%7==0)?3:2;
+  box(b,sx,sy,sz,sz,(x%4==0)?0x004A9DFF:0x00204E9A);
+ }
+ /* Layered flowing light ribbons across the lower half. */
+ draw_wave(b,b->h*3/4,b->h/3,b->w*3/2,0,13,0x000A2868);
+ draw_wave(b,b->h*3/4-8,b->h/3,b->w*3/2,b->w/5,7,0x00104DAA);
+ draw_wave(b,b->h*3/4-12,b->h/3,b->w*3/2,b->w/5,3,0x00308CFF);
+ draw_wave(b,b->h*4/5,b->h/4,b->w*5/4,b->w/2,5,0x00134C9B);
+ draw_wave(b,b->h*4/5-4,b->h/4,b->w*5/4,b->w/2,2,0x0044A9FF);
+ /* PlayStation-inspired outline symbols near the bottom-right. */
+ {
+  int s=b->h/10,cy=b->h*4/5,cx=b->w*3/4,i;
+  uint32_t glow=0x00245FAF,bright=0x003B8FFF;
+  draw_line(b,cx,cy-s,cx-s,cy+s,4,glow);draw_line(b,cx-s,cy+s,cx+s,cy+s,4,glow);draw_line(b,cx+s,cy+s,cx,cy-s,4,bright);
+  cx+=s*2;
+  for(i=0;i<360;i+=4){int a=i*314/180;int dx=(s*3/4);int xx=cx+(dx*(i<180?1:-1));(void)a;(void)xx;}
+  for(i=-s;i<=s;i+=2){
+   int yy=(i*i*s)/(s*s);
+   box(b,cx+s/2+i,cy+yy,2,2,bright);
+   box(b,cx+s/2+i,cy-yy,2,2,bright);
+  }
+  cx+=s*2;
+  draw_line(b,cx-s/2,cy-s,cx+s/2,cy+s,5,glow);
+  draw_line(b,cx-s/2,cy+s,cx+s/2,cy-s,5,bright);
+  cx+=s*2;
+  draw_line(b,cx-s,cy-s,cx+s,cy-s,4,glow);draw_line(b,cx+s,cy-s,cx+s,cy+s,4,glow);
+  draw_line(b,cx+s,cy+s,cx-s,cy+s,4,glow);draw_line(b,cx-s,cy+s,cx-s,cy-s,4,bright);
+ }
 }
 static void header(FB*b,const char*name){
  int left=b->w/12,top=b->h/9;
