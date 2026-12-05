@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-/* Astro Bot themed PS3 home screen. User/profile and OSK screens removed. */
+/* PS5 Premium V - Astro Bot themed Arabic PS3 home screen. */
 #include <io/pad.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -12,17 +12,19 @@
 #include <rsxkit/rsxkit.h>
 #include <rsxkit/ui.h>
 #include "astro_wallpaper.h"
+#include "premium_atlas.h"
 
 SYS_PROCESS_PARAM(1001, 0x100000);
-
 #define W 1920.0f
 #define H 1080.0f
+
 static volatile int running=1;
 static uint32_t previous=0;
 static unsigned frame_no=0;
 static int selected=0;
 static int wallpaper_ready=0;
-static char status_text[96]="USE LEFT / RIGHT TO MOVE  -  X TO SELECT";
+static int atlas_ready=0;
+static int welcome_screen=1;
 
 static void sysutil_cb(uint64_t s,uint64_t p,void*u){
     (void)p;(void)u;
@@ -32,7 +34,8 @@ static void read_pads(uint32_t *pressed){
     padInfo2 info; uint32_t b=0; int i; *pressed=0;
     if(ioPadGetInfo2(&info)!=0)return;
     for(i=0;i<MAX_PORT_NUM;i++) if(info.port_status[i]&1u){
-        padData d; if(ioPadGetData(i,&d)==0&&d.len>0){
+        padData d;
+        if(ioPadGetData(i,&d)==0&&d.len>0){
             u16 a=d.button[PAD_BUTTON_OFFSET_DIGITAL1],c=d.button[PAD_BUTTON_OFFSET_DIGITAL2];
             if(a&PAD_CTRL_UP)b|=1u;
             if(a&PAD_CTRL_DOWN)b|=2u;
@@ -40,7 +43,8 @@ static void read_pads(uint32_t *pressed){
             if(c&PAD_CTRL_CIRCLE)b|=8u;
             if(a&PAD_CTRL_LEFT)b|=16u;
             if(a&PAD_CTRL_RIGHT)b|=32u;
-        } break;
+        }
+        break;
     }
     *pressed=b&~previous;
     previous=b;
@@ -49,44 +53,60 @@ static void centered(float y,const char*s,float scale,uint32_t color){
     float tw=rsxkit_ui_text_width(s,scale);
     rsxkit_ui_text((W-tw)*0.5f,y,s,scale,color,128);
 }
-static void background(float t){
+static void arabic_part(float sx,float sy,float sw,float sh,
+                        float x,float y,float w,float h){
+    if(atlas_ready)
+        rsxkit_ui_image_part(1,x,y,w,h,sx,sy,sw,sh,0xFFFFFFFFu);
+}
+static void background(void){
     if(wallpaper_ready)
         rsxkit_ui_image(0,0,0,W,H,0xFFFFFFFFu);
     else
         rsxkit_ui_gradient(0,0,W,H,0x06142DFFu,0x123B78FFu,0x06142DFFu,0x020611FFu);
-
-    /* Dark translucent overlays keep the menu readable over the artwork. */
-    rsxkit_ui_gradient(0,0,W,H,0x02081735u,0x02081718u,0x020817A8u,0x020817D8u);
-    rsxkit_ui_gradient(0,0,W,180,0x020817B8u,0x02081700u,0x02081700u,0x02081700u);
-    (void)t;
+    rsxkit_ui_gradient(0,0,W,H,0x02081738u,0x02081728u,0x020817B8u,0x020817E0u);
+    rsxkit_ui_gradient(0,0,W,170,0x020817C8u,0x02081700u,0x02081700u,0x02081700u);
+}
+static void splash(void){
+    background();
+    centered(270,"PS",7.0f,0xFFFFFFFFu);
+    centered(385,"PLAYSTATION 3",1.7f,0xBBD8FFFFu);
+    arabic_part(0,260,320,48,650,510,620,92);
+    arabic_part(0,312,320,52,650,680,620,92);
+    rsxkit_ui_rect(720,815,480,5,0x55B8FFFFu);
 }
 static void home(void){
-    static const char *items[3]={"GAME LIBRARY","SETTINGS","ABOUT"};
+    static const char *titles[3]={"GAME LIBRARY","SETTINGS","ABOUT"};
     int i;
-    background((float)frame_no/60.0f);
-    rsxkit_ui_text(92,68,"PLAYSTATION",1.6f,0xEAF5FFFFu,24);
-    rsxkit_ui_text(92,108,"PS3 HOME",1.0f,0x9CCBFFFFu,24);
-
-    /* Main title sits over the quieter center of the Astro Bot wallpaper. */
-    centered(210,"ASTRO BOT",4.0f,0xFFFFFFFFu);
-    centered(285,"A SPACE ADVENTURE STARTS HERE",1.35f,0xD5E9FFFFu);
+    background();
+    arabic_part(0,260,320,48,770,62,380,58);
+    centered(160,"ASTRO BOT",3.3f,0xFFFFFFFFu);
+    centered(225,"PS5 PREMIUM V",1.35f,0xD6E9FFFFu);
 
     for(i=0;i<3;i++){
-        float x=W*0.5f-390.0f+(float)i*390.0f;
-        uint32_t fill=(i==selected)?0x1768BBD8u:0x07152CBAu;
-        rsxkit_ui_rect(x-160,835,320,86,fill);
+        float cx=360.0f+(float)i*600.0f;
+        float card_x=cx-205.0f;
+        uint32_t panel=(i==selected)?0x1768BBDCu:0x07152CB8u;
+        rsxkit_ui_rect(card_x,385,410,340,panel);
         if(i==selected){
-            rsxkit_ui_rect(x-160,835,320,4,0x8EDBFFFFu);
-            rsxkit_ui_rect(x-160,917,320,4,0x8EDBFFFFu);
+            rsxkit_ui_rect(card_x,385,410,5,0x8EDBFFFFu);
+            rsxkit_ui_rect(card_x,720,410,5,0x8EDBFFFFu);
+            rsxkit_ui_rect(card_x,385,5,340,0x8EDBFFFFu);
+            rsxkit_ui_rect(card_x+405,385,5,340,0x8EDBFFFFu);
         }
-        {
-            float tw=rsxkit_ui_text_width(items[i],1.25f);
-            rsxkit_ui_text(x-tw*0.5f,868,items[i],1.25f,
-                (i==selected)?0xFFFFFFFFu:0xC4D9F2FFu,32);
+        if(atlas_ready){
+            if(i==0)rsxkit_ui_image_part(1,cx-76,435,152,152,0,0,96,96,0xFFFFFFFFu);
+            else if(i==1)rsxkit_ui_image_part(1,cx-76,435,152,152,112,0,96,112,0xFFFFFFFFu);
+            else rsxkit_ui_image_part(1,cx-76,435,152,152,224,0,96,96,0xFFFFFFFFu);
+            if(i==0)arabic_part(0,112,320,42,cx-190,625,380,58);
+            else if(i==1)arabic_part(0,162,320,42,cx-190,625,380,58);
+            else arabic_part(0,212,320,42,cx-190,625,380,58);
+        }else{
+            float tw=rsxkit_ui_text_width(titles[i],1.5f);
+            rsxkit_ui_text(cx-tw*0.5f,650,titles[i],1.5f,0xFFFFFFFFu,32);
         }
     }
-    centered(970,status_text,1.05f,0xE0F1FFFFu);
-    centered(1020,"D-PAD: NAVIGATE     X: SELECT     O: CLEAR MESSAGE",0.95f,0xA9C7E8FFu);
+    arabic_part(0,375,320,38,660,900,600,52);
+    arabic_part(0,410,320,38,660,958,600,52);
 }
 int main(void){
     int rc;
@@ -99,45 +119,32 @@ int main(void){
     ioPadInit(7);
     sysUtilRegisterCallback(SYSUTIL_EVENT_SLOT0,sysutil_cb,NULL);
     rc=rsxkit_init(&cfg);
-    if(rc!=RSXKIT_OK){
-        printf("rsxkit_init failed: %d\n",rc);
-        ioPadEnd();
-        return 1;
-    }
-    {
-        const rsxkit_screen*s=rsxkit_screen_info();
-        printf("Astro Bot home: %ux%u (prefers 1080p)\n",
-            (unsigned)s->width,(unsigned)s->height);
-    }
+    if(rc!=RSXKIT_OK){ioPadEnd();return 1;}
     rc=rsxkit_ui_init();
-    if(rc!=RSXKIT_OK){
-        printf("rsxkit_ui_init failed: %d\n",rc);
-        rsxkit_shutdown();
-        ioPadEnd();
-        return 2;
-    }
+    if(rc!=RSXKIT_OK){rsxkit_shutdown();ioPadEnd();return 2;}
+
     wallpaper_ready=(rsxkit_ui_image_set(0,astro_wallpaper_rgba,
         ASTRO_WALLPAPER_WIDTH,ASTRO_WALLPAPER_HEIGHT)==RSXKIT_OK);
+    atlas_ready=(rsxkit_ui_image_set(1,premium_atlas_rgba,
+        PREMIUM_ATLAS_WIDTH,PREMIUM_ATLAS_HEIGHT)==RSXKIT_OK);
 
     while(running){
         uint32_t p=0;
         sysUtilCheckCallback();
         read_pads(&p);
-        if(p&16u)selected=(selected+2)%3;
-        if(p&32u)selected=(selected+1)%3;
-        if(p&8u)strncpy(status_text,"USE LEFT / RIGHT TO MOVE  -  X TO SELECT",sizeof(status_text)-1);
-        if(p&4u){
-            if(selected==0)
-                strncpy(status_text,"GAME LIBRARY: NO GAMES HAVE BEEN ADDED YET",sizeof(status_text)-1);
-            else if(selected==1)
-                strncpy(status_text,"SETTINGS: MORE OPTIONS WILL BE ADDED LATER",sizeof(status_text)-1);
-            else
-                strncpy(status_text,"ASTRO BOT THEMED PS5-INSPIRED PS3 HOME",sizeof(status_text)-1);
+        if(welcome_screen){
+            if(p&4u)welcome_screen=0;
+        }else{
+            if(p&16u)selected=(selected+2)%3;
+            if(p&32u)selected=(selected+1)%3;
+            if(p&8u)welcome_screen=1;
+            /* X selects the highlighted tile. Its full app action is a later feature. */
+            if(p&4u)frame_no++;
         }
         if(!rsxkit_frame_ready())continue;
         rsxkit_frame_begin(0x020817u);
         rsxkit_ui_begin(W,H);
-        home();
+        if(welcome_screen)splash();else home();
         rsxkit_ui_end();
         rsxkit_frame_end();
         frame_no++;
