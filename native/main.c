@@ -153,38 +153,53 @@ static void header(FB*b,const char*name){
  label(b,left,b->h-58,"CIRCLE BACK",1,0x0096A0B5);
 }
 static void tile_art(FB*b,int x,int y,int size,int kind,int active){
- uint32_t glow=active?0x0078D8FF:0x004A83C7;
- int mid=x+size/2,cy=y+size/2;
+ uint32_t glow=active?0x00EAF6FF:0x00BBD8FF;
+ int mid=x+size/2,cy=y+size/2,t=size/10;
  if(kind==0){
-  draw_line(b,mid-size/3,cy+size/8,mid-size/4,cy-size/8,size/7,glow);
-  draw_line(b,mid-size/4,cy-size/8,mid+size/4,cy-size/8,size/7,glow);
-  draw_line(b,mid+size/4,cy-size/8,mid+size/3,cy+size/8,size/7,glow);
-  draw_line(b,mid-size/3,cy+size/8,mid-size/3,cy+size/4,size/7,glow);
-  draw_line(b,mid+size/3,cy+size/8,mid+size/3,cy+size/4,size/7,glow);
-  box(b,mid-size/4,cy-size/3,size/9,size/3,0x00EAF6FF);
-  box(b,mid-size/3,cy-size/4,size/3,size/9,0x00EAF6FF);
-  box(b,mid+size/7,cy-size/4,size/12,size/12,0x00FFFFFF);
-  box(b,mid+size/4,cy-size/7,size/12,size/12,0x00FFFFFF);
-  box(b,mid+size/7,cy+size/12,size/12,size/12,0x00FFFFFF);
-  box(b,mid+size/4,cy+size/8,size/12,size/12,0x00FFFFFF);
+  /* Gamepad silhouette, matching the supplied SVG concept. */
+  draw_line(b,mid-size/3,cy+size/8,mid-size/4,cy-size/8,t*2,glow);
+  draw_line(b,mid-size/4,cy-size/8,mid+size/4,cy-size/8,t*2,glow);
+  draw_line(b,mid+size/4,cy-size/8,mid+size/3,cy+size/8,t*2,glow);
+  draw_line(b,mid-size/3,cy+size/8,mid-size/3,cy+size/4,t*2,glow);
+  draw_line(b,mid+size/3,cy+size/8,mid+size/3,cy+size/4,t*2,glow);
+  box(b,mid-size/4,cy-size/5,t/2,size/3,glow);
+  box(b,mid-size/3,cy-size/10,size/3,t/2,glow);
+  box(b,mid+size/7,cy-size/4,t,t,glow);
+  box(b,mid+size/4,cy-size/8,t,t,glow);
+  box(b,mid+size/7,cy+size/12,t,t,glow);
+  box(b,mid+size/4,cy+size/8,t,t,glow);
  }else if(kind==1){
+  /* Library: two rows of book/app tiles. */
   box(b,mid-size/3,cy-size/3,size/4,size/4,glow);
-  box(b,mid+size/12,cy-size/3,size/4,size/4,0x00BCEBFF);
-  box(b,mid-size/3,cy+size/12,size/4,size/4,0x0086BFFF);
-  box(b,mid+size/12,cy+size/12,size/4,size/4,0x00EAF6FF);
+  box(b,mid+size/12,cy-size/3,size/4,size/4,glow);
+  box(b,mid-size/3,cy+size/12,size/4,size/4,glow);
+  box(b,mid+size/12,cy+size/12,size/4,size/4,glow);
  }else if(kind==2){
-  box(b,mid-size/10,cy-size/3,size/5,size/5,0x00EAF6FF);
-  draw_line(b,mid-size/3,cy+size/4,mid-size/4,cy-size/12,size/10,glow);
-  draw_line(b,mid-size/4,cy-size/12,mid+size/4,cy-size/12,size/10,glow);
-  draw_line(b,mid+size/4,cy-size/12,mid+size/3,cy+size/4,size/10,glow);
-  draw_line(b,mid-size/3,cy+size/4,mid+size/3,cy+size/4,size/10,glow);
- }else{
+  /* User silhouettes: two heads and shoulders. */
+  box(b,mid-size/5,cy-size/3,size/5,size/5,glow);
+  box(b,mid+size/10,cy-size/4,size/6,size/6,glow);
+  draw_line(b,mid-size/3,cy+size/4,mid-size/4,cy-size/12,t,glow);
+  draw_line(b,mid-size/4,cy-size/12,mid+size/5,cy-size/12,t,glow);
+  draw_line(b,mid+size/5,cy-size/12,mid+size/4,cy+size/4,t,glow);
+  draw_line(b,mid-size/3,cy+size/4,mid+size/4,cy+size/4,t,glow);
+  draw_line(b,mid+size/12,cy+size/12,mid+size/3,cy+size/12,t/2,glow);
+  draw_line(b,mid+size/3,cy+size/12,mid+size/3,cy+size/4,t/2,glow);
+ }else if(kind==3){
+  /* Settings gear with a clear central ring. */
   box(b,mid-size/5,cy-size/5,size*2/5,size*2/5,glow);
-  box(b,mid-size/9,cy-size/9,size*2/9,size*2/9,0x000B1B3B);
-  box(b,mid-size/12,cy-size/3,size/6,size/7,0x00BDEBFF);
-  box(b,mid-size/12,cy+size/5,size/6,size/7,0x00BDEBFF);
-  box(b,mid-size/3,cy-size/12,size/7,size/6,0x00BDEBFF);
-  box(b,mid+size/5,cy-size/12,size/7,size/6,0x00BDEBFF);
+  box(b,mid-size/10,cy-size/10,size/5,size/5,0x000C1A36);
+  box(b,mid-size/12,cy-size/3,size/6,size/8,glow);
+  box(b,mid-size/12,cy+size*5/24,size/6,size/8,glow);
+  box(b,mid-size/3,cy-size/12,size/8,size/6,glow);
+  box(b,mid+size*5/24,cy-size/12,size/8,size/6,glow);
+ }else{
+  /* PlayStation Store mark: upright P and curved S-like strokes. */
+  draw_line(b,mid-size/5,cy-size/3,mid-size/5,cy+size/3,t,glow);
+  draw_line(b,mid-size/5,cy-size/3,mid+size/8,cy-size/4,t,glow);
+  draw_line(b,mid+size/8,cy-size/4,mid+size/8,cy+size/10,t,glow);
+  draw_line(b,mid+size/8,cy+size/10,mid-size/5,cy+size/5,t,glow);
+  draw_line(b,mid+size/5,cy+size/8,mid+size/3,cy+size/5,t,glow);
+  draw_line(b,mid+size/3,cy+size/5,mid+size/5,cy+size/3,t,glow);
  }
 }
 
@@ -251,33 +266,33 @@ static void quick_menu_draw(FB*b){
 }
 
 static void dashboard(FB*b){
- int w=b->w,h=b->h,left=w/18,top=h/13,cardw=w/5,cardh=h*7/16,gap=w/45,i;
- const char*names[4]={"GAMES","LIBRARY","USERS","SETTINGS"};
- const char*subs[4]={"PLAY YOUR GAMES","GAMES AND APPS","CHOOSE PROFILE","PERSONALIZE"};
+ int w=b->w,h=b->h,left=w/18,top=h/13,cardw=w/7,cardh=h*7/16,gap=w/55,i;
+ const char*names[5]={"GAMES","LIBRARY","USERS","SETTINGS","STORE"};
+ const char*subs[5]={"PLAY YOUR GAMES","GAMES AND APPS","CHOOSE PROFILE","PERSONALIZE","PLAYSTATION STORE"};
  background(b);
  label(b,left,top,"PS5 LAUNCHER",4,0x00FFFFFF);
  label(b,left+2,top+31,"FOR PS3",2,0x00AFC8F5);
  label(b,w-left-126,top+5,"PS3 SYSTEM",1,0x00B8C9E8);
  {
-  int navy=h/5,navh=h/12,navx=w/4,navw=w*3/5;
+  int navy=h/5,navh=h/12,navx=w/10,navw=w*4/5;
   box(b,navx,navy,navw,navh,0x00101D3B);
   box(b,navx,navy+navh-2,navw,1,0x00233E70);
-  for(i=0;i<4;i++){int nx=navx+i*(navw/4),nw=navw/4;
-   if(i==selected){box(b,nx+4,navy+3,nw-8,navh-6,0x00203F82);box(b,nx+4,navy+3,nw-8,3,0x0048A8FF);box(b,nx+4,navy+3,3,navh-6,0x0048A8FF);}
+  for(i=0;i<5;i++){int nx=navx+i*(navw/5),nw=navw/5;
+   if(i==selected){box(b,nx+3,navy+3,nw-6,navh-6,0x00203F82);box(b,nx+3,navy+3,nw-6,3,0x0048A8FF);box(b,nx+3,navy+3,3,navh-6,0x0048A8FF);}
    label(b,nx+nw/2-((int)strlen(names[i])*6),navy+navh/2-4,names[i],1,i==selected?0x00FFFFFF:0x009CB4D8);
   }
  }
  label(b,left,h*33/100,"WHAT DO YOU WANT TO PLAY",2,0x00EAF4FF);
- for(i=0;i<4;i++){
+ for(i=0;i<5;i++){
   int x=left+i*(cardw+gap),y=h*39/100,active=(i==selected);
   uint32_t panel=active?0x00152F68:0x000C1A36;
-  if(active){box(b,x-5,y-5,cardw+10,cardh+10,0x001A64C8);box(b,x-3,y-3,cardw+6,cardh+6,0x002B91FF);}
-  box(b,x+7,y+9,cardw,cardh,0x00020713);box(b,x,y,cardw,cardh,panel);
+  if(active){box(b,x-4,y-4,cardw+8,cardh+8,0x001A64C8);box(b,x-2,y-2,cardw+4,cardh+4,0x002B91FF);}
+  box(b,x+5,y+7,cardw,cardh,0x00020713);box(b,x,y,cardw,cardh,panel);
   box(b,x,y,cardw,3,active?0x0074C7FF:0x002A568D);box(b,x,y+cardh-3,cardw,3,active?0x0046A8FF:0x001A355E);
   box(b,x,y,3,cardh,active?0x0065C2FF:0x001A355E);box(b,x+cardw-3,y,3,cardh,active?0x0065C2FF:0x001A355E);
   tile_art(b,x+cardw/2-cardh/3,y+cardh/9,cardh*2/3,i,active);
-  label(b,x+18,y+cardh*3/4,names[i],2,0x00FFFFFF);
-  label(b,x+18,y+cardh*3/4+23,subs[i],1,active?0x00BBD8FF:0x008FA9D0);
+  label(b,x+12,y+cardh*3/4,names[i],2,0x00FFFFFF);
+  label(b,x+12,y+cardh*3/4+23,subs[i],1,active?0x00BBD8FF:0x008FA9D0);
  }
  box(b,left,h*91/100,w-left*2,1,0x00233E70);
  label(b,left+8,h*93/100,"D PAD  SELECT",1,0x00C2D3EE);
@@ -286,8 +301,8 @@ static void dashboard(FB*b){
 }
 static void page(FB*b){
  int w=b->w,h=b->h,left=w/12,top=h/5,i;
- const char *title[4]={"GAMES","LIBRARY","USERS","SETTINGS"};
- const char *items[4][3]={
+ const char *title[5]={"GAMES","LIBRARY","USERS","SETTINGS","STORE"};
+ const char *items[5][3]={
   {"SCAN GAMES","GAME FOLDERS","BACK"},
   {"ALL CONTENT","RECENT ITEMS","BACK"},
   {"PLAYER 1","ADD USER","BACK"},
@@ -303,7 +318,7 @@ static void page(FB*b){
  if(screen==1)label(b,left,h-112,"GAME SCANNER NOT IMPLEMENTED",1,0x00E0B8A0);
  else if(screen==2)label(b,left,h-112,"LIBRARY SCANNER NOT IMPLEMENTED",1,0x00E0B8A0);
  else if(screen==3)label(b,left,h-112,"PROFILE STORAGE NOT IMPLEMENTED",1,0x00E0B8A0);
- else label(b,left,h-112,"SETTINGS CONTROLS NOT IMPLEMENTED",1,0x00E0B8A0);
+ else if(screen==4)label(b,left,h-112,"SETTINGS CONTROLS NOT IMPLEMENTED",1,0x00E0B8A0);\n else label(b,left,h-112,"STORE LINKS NOT IMPLEMENTED",1,0x00E0B8A0);
 }
 int main(int argc,char**argv){
  int cur=0,i,init_error=0,pad_ready,rsx_healthy=1;uint32_t previous=0;unsigned int up_hold=0,down_hold=0,left_hold=0,right_hold=0;(void)argc;(void)argv;
@@ -351,8 +366,8 @@ int main(int argc,char**argv){
      }
      if(pressed&8u){quick_menu=0;play_nav_tone(0);}
     }else if(screen==0){
-     if(pressed&1u){selected=(selected+3)%4;play_nav_tone(0);}
-     if(pressed&2u){selected=(selected+1)%4;play_nav_tone(0);}
+     if(pressed&1u){selected=(selected+4)%5;play_nav_tone(0);}
+     if(pressed&2u){selected=(selected+1)%5;play_nav_tone(0);}
      if(pressed&16u){selected=(selected+3)%4;play_nav_tone(0);}
      if(pressed&32u){selected=(selected+1)%4;play_nav_tone(0);}
      if(pressed&4u){screen=selected+1;page_selected=0;play_nav_tone(1);}
@@ -360,7 +375,7 @@ int main(int argc,char**argv){
      if(pressed&1u){page_selected=(page_selected+2)%3;play_nav_tone(0);}
      if(pressed&2u){page_selected=(page_selected+1)%3;play_nav_tone(0);}
      if(pressed&8u){screen=0;page_selected=0;play_nav_tone(0);}
-     if((pressed&4u)&&screen==3&&page_selected==2){screen=0;page_selected=0;}
+     if((pressed&4u)&&screen==4&&page_selected==2){screen=0;page_selected=0;}
      if((pressed&4u)&&page_selected==2&&screen!=3){screen=0;page_selected=0;}
     }
    }
