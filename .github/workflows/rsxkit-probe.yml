@@ -73,9 +73,27 @@ jobs:
           make -C "$GITHUB_WORKSPACE/rsxkit" V=1
           test -s "$GITHUB_WORKSPACE/rsxkit/build/librsxkit.a"
 
+      - name: Build upstream RSXKit PS3 demo package
+        env:
+          PS3DEV: ${{ github.workspace }}/toolchain/ps3dev
+          PSL1GHT: ${{ github.workspace }}/toolchain/psl1ght-sdk
+        run: |
+          set -euo pipefail
+          export PATH="$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin:$PATH"
+          make -C "$GITHUB_WORKSPACE/rsxkit/examples/rsxkit-demo" V=1 pkg
+          test -s "$GITHUB_WORKSPACE/rsxkit/examples/rsxkit-demo/build/rsxkit-demo.pkg"
+
       - name: Upload rsxkit library
         uses: actions/upload-artifact@v4
         with:
           name: rsxkit-integration-probe
           path: rsxkit/build/librsxkit.a
           if-no-files-found: error
+
+      - name: Upload RSXKit PS3 demo package
+        uses: actions/upload-artifact@v4
+        with:
+          name: rsxkit-ps3-demo-pkg
+          path: rsxkit/examples/rsxkit-demo/build/rsxkit-demo.pkg
+          if-no-files-found: error
+
