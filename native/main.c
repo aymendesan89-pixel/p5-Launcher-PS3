@@ -441,13 +441,13 @@ static void dashboard(FB*b){
 }
 static void page(FB*b){
  int w=b->w,h=b->h,left=w/12,top=h/5,i;
- const char *title[5]={"GAMES","LIBRARY","USERS","SETTINGS","STORE"};
+ const char *title[5]={"POWER","SETTINGS","LIBRARY","GAMES","USERS"};
  const char *items[5][3]={
-  {"SCAN GAMES","GAME FOLDERS","BACK"},
-  {"ALL CONTENT","RECENT ITEMS","BACK"},
-  {"PLAYER 1","ADD USER","BACK"},
+  {"EXIT TO XMB","BACK","BACK"},
   {"DISPLAY","CONTROLLER","ABOUT"},
-  {"OPEN STORE","STORE CONTENT","BACK"}
+  {"ALL CONTENT","RECENT ITEMS","BACK"},
+  {"SCAN GAMES","GAME FOLDERS","BACK"},
+  {"PLAYER 1","ADD USER","BACK"}
  };
  background(b);header(b,title[screen-1]);
  for(i=0;i<3;i++){
@@ -456,11 +456,11 @@ static void page(FB*b){
   if(i==page_selected)box(b,left,y,5,h/10,0x006C8CFF);
   label(b,left+22,y+h/20-4,items[screen-1][i],2,i==page_selected?0x00FFFFFF:0x0096A0B5);
  }
- if(screen==1)label(b,left,h-112,"GAME SCANNER NOT IMPLEMENTED",1,0x00E0B8A0);
- else if(screen==2)label(b,left,h-112,"LIBRARY SCANNER NOT IMPLEMENTED",1,0x00E0B8A0);
- else if(screen==3)label(b,left,h-112,"PROFILE STORAGE NOT IMPLEMENTED",1,0x00E0B8A0);
- else if(screen==4)label(b,left,h-112,"SETTINGS CONTROLS NOT IMPLEMENTED",1,0x00E0B8A0);
- else label(b,left,h-112,"STORE LINKS NOT IMPLEMENTED",1,0x00E0B8A0);
+ if(screen==1)label(b,left,h-112,"EXIT THE LAUNCHER TO XMB",1,0x00D6E9FF);
+ else if(screen==2)label(b,left,h-112,"SETTINGS CONTROLS NOT IMPLEMENTED",1,0x00E0B8A0);
+ else if(screen==3)label(b,left,h-112,"LIBRARY SCANNER NOT IMPLEMENTED",1,0x00E0B8A0);
+ else if(screen==4)label(b,left,h-112,"GAME SCANNER NOT IMPLEMENTED",1,0x00E0B8A0);
+ else label(b,left,h-112,"PROFILE STORAGE NOT IMPLEMENTED",1,0x00E0B8A0);
 }
 int main(int argc,char**argv){
  int cur=0,i,init_error=0,pad_ready,rsx_healthy=1;uint32_t previous=0,pad_buttons=0;unsigned int up_hold=0,down_hold=0,left_hold=0,right_hold=0;(void)argc;(void)argv;
@@ -514,14 +514,15 @@ int main(int argc,char**argv){
     }else if(screen==0){
      if(pressed&1u){menu_move(&menu,-1);play_nav_tone(0);}
      if(pressed&2u){menu_move(&menu,1);play_nav_tone(0);}
-     if(pressed&16u){menu_move(&menu,-1);play_nav_tone(0);}
-     if(pressed&32u){menu_move(&menu,1);play_nav_tone(0);}
+     if(pressed&16u){menu_move(&menu,1);play_nav_tone(0);}
+     if(pressed&32u){menu_move(&menu,-1);play_nav_tone(0);}
      if(pressed&4u){screen=menu.selected+1;page_selected=0;play_nav_tone(1);}
     }else{
      if(pressed&1u){page_selected=(page_selected+2)%3;play_nav_tone(0);}
      if(pressed&2u){page_selected=(page_selected+1)%3;play_nav_tone(0);}
      if(pressed&8u){screen=0;page_selected=0;play_nav_tone(0);}
-     if((pressed&4u)&&((screen==4&&page_selected==2)||(screen==5&&page_selected==0))){screen=0;page_selected=0;}
+     if((pressed&4u)&&screen==1&&page_selected==0){sysProcessExit(0);}
+     if((pressed&4u)&&page_selected==2){screen=0;page_selected=0;}
     }
    }
   }
