@@ -2,7 +2,7 @@ name: RSXKit launcher integration build
 
 on:
   push:
-    branches: [ rsxkit-launcher-integration ]
+    branches: [ rsxkit-launcher-integration, ps5-premium-v2 ]
   workflow_dispatch:
 
 permissions:
