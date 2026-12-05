@@ -29,6 +29,30 @@ jobs:
           python3 tools/build_icon_header.py
           test -s native-rsxkit/icons.h
 
+      - name: Download and prepare Astro Bot wallpaper
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 \
+            "https://wallpapercg.com/download/astro-bot-5120x2880-26780.jpg" \
+            --output "$RUNNER_TEMP/astro-bot.jpg"
+          convert "$RUNNER_TEMP/astro-bot.jpg" -auto-orient -resize '320x180^' \
+            -gravity center -extent 320x180 -depth 8 RGBA:"$RUNNER_TEMP/astro-bot.rgba"
+          python3 - <<'PY'
+          from pathlib import Path
+          data = Path("$RUNNER_TEMP/astro-bot.rgba").read_bytes()
+          assert len(data) == 320 * 180 * 4, len(data)
+          out = Path("native-rsxkit/astro_wallpaper.h")
+          with out.open("w") as f:
+              f.write("#ifndef ASTRO_WALLPAPER_H\\n#define ASTRO_WALLPAPER_H\\n")
+              f.write("#include <stdint.h>\\n#define ASTRO_WALLPAPER_WIDTH 320u\\n#define ASTRO_WALLPAPER_HEIGHT 180u\\n")
+              f.write("static const uint8_t astro_wallpaper_rgba[] = {\\n")
+              for i in range(0, len(data), 24):
+                  f.write(",".join("0x%02X" % b for b in data[i:i+24]) + ",\\n")
+              f.write("};\\n#endif\\n")
+          print(f"Prepared {out}: {len(data)} RGBA bytes")
+          PY
+          test -s native-rsxkit/astro_wallpaper.h
+
       - name: Download PS3 toolchain
         run: |
           set -euo pipefail
