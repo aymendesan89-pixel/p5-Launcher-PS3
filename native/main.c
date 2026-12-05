@@ -301,7 +301,8 @@ static void quick_menu_draw(FB*b){
 }
 
 static void dashboard(FB*b){
- int w=b->w,h=b->h,i,j;
+ int w=b->w,h=b->h,i,j,scale=h/1080;
+ if(scale<1)scale=1;
  int header_x=w*46/1920,header_y=h*26/1080;
  int navw=w*1000/1920,navh=h*52/1080,navx=(w-navw)/2,navy=h*105/1080;
  int cardw=w*215/1920,cardh=h*235/1080,selw=w*268/1920,selh=h*278/1080;
