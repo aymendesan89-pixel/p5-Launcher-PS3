@@ -11,6 +11,7 @@
 #include <rsx/gcm_sys.h>
 #include <rsx/rsx.h>
 #include <math.h>
+#include <time.h>
 
 #define CB_SIZE 0x100000
 
@@ -300,6 +301,30 @@ static void quick_menu_draw(FB*b){
  label(b,x+22,y+h-22,"UP DOWN  CROSS SELECT",1,0x009CB4D8);
 }
 
+static void wifi_mark(FB*b,int cx,int cy,int s,uint32_t color){
+ int a,px=0,py=0,first=1;
+ for(a=210;a<=330;a+=5){
+  float rad=(float)a*3.14159265f/180.0f;
+  int x=cx+(int)(cosf(rad)*s),y=cy+(int)(sinf(rad)*s);
+  if(!first)draw_line(b,px,py,x,y,2,color);
+  px=x;py=y;first=0;
+ }
+ first=1;
+ for(a=220;a<=320;a+=5){
+  float rad=(float)a*3.14159265f/180.0f;
+  int x=cx+(int)(cosf(rad)*s*2/3),y=cy+(int)(sinf(rad)*s*2/3);
+  if(!first)draw_line(b,px,py,x,y,2,color);
+  px=x;py=y;first=0;
+ }
+ first=1;
+ for(a=235;a<=305;a+=5){
+  float rad=(float)a*3.14159265f/180.0f;
+  int x=cx+(int)(cosf(rad)*s/3),y=cy+(int)(sinf(rad)*s/3);
+  if(!first)draw_line(b,px,py,x,y,2,color);
+  px=x;py=y;first=0;
+ }
+ filled_circle(b,cx,cy+2,3,color);
+}
 static void dashboard(FB*b){
  int w=b->w,h=b->h,i,j,scale=h/1080;
  if(scale<1)scale=1;
@@ -311,55 +336,60 @@ static void dashboard(FB*b){
  const char*nav[5]={"HOME","GAMES","LIBRARY","USERS","SETTINGS"};
  const char*names[5]={"GAMES","LIBRARY","USERS","SETTINGS","PLAYSTATION"};
  const char*subs[5]={"PLAY YOUR GAMES","GAMES AND APPS","CHOOSE PROFILE","CUSTOMIZE","PLAYSTATION STORE"};
+ char clockbuf[40]="12:00  SAT 05 DEC";
+ time_t now=time(NULL);struct tm *tmv=localtime(&now);
  background(b);
- /* Top-left PlayStation-style brand block. */
- tile_art(b,header_x,header_y,42,4,1);
- label(b,header_x+56,header_y+1,"PS5 LAUNCHER",3,0x00FFFFFF);
- label(b,header_x+56,header_y+31,"FOR PS3",2,0x00D8E9FF);
- /* Top-right status and clock area. */
- label(b,w-header_x-180,header_y+2,"PS3 SYSTEM",2,0x00FFFFFF);
- label(b,w-header_x-180,header_y+31,"WI-FI STATUS",1,0x00D4E8FF);
- /* Centered glass-like tab strip. */
+ if(tmv)strftime(clockbuf,sizeof(clockbuf),"%H:%M  %a %d %b",tmv);
+ /* Brand block: top-left, aligned with the supplied HTML header. */
+ tile_art(b,header_x,header_y,42*scale,4,1);
+ label(b,header_x+56*scale,header_y+1*scale,"PS5 LAUNCHER",3*scale,0x00FFFFFF);
+ label(b,header_x+56*scale,header_y+31*scale,"FOR PS3",2*scale,0x00D8E9FF);
+ /* Clock, divider and wireless indicator on the top-right. */
+ label(b,w-header_x-260*scale,header_y+8*scale,clockbuf,2*scale,0x00EAF4FF);
+ box(b,w-header_x-74*scale,header_y-2*scale,1*scale,44*scale,0x557A9BC0);
+ wifi_mark(b,w-header_x-32*scale,header_y+19*scale,17*scale,0x006CCBFF);
+ /* Header separator. */
+ box(b,0,h*91/1080,w,1,0x263A5A7A);
+ /* Centered pill navigation, with the selected tab illuminated. */
  round_box(b,navx,navy,navw,navh,14*scale+2,0xB0081630);
- box(b,navx+18,navy,navw-36,1,0x004C8FD8);
+ box(b,navx+18*scale,navy,navw-36*scale,1*scale,0x004C8FD8);
  for(i=0;i<5;i++){
   int nw=navw/5,nx=navx+i*nw;
   if(i==selected){
-   round_box(b,nx+3,navy+3,nw-6,navh-6,10*scale+2,0xD00E56B9);
-   box(b,nx+10,navy+3,nw-20,2,0x006AB8FF);
+   round_box(b,nx+3*scale,navy+3*scale,nw-6*scale,navh-6*scale,10*scale+2,0xD00E56B9);
+   box(b,nx+10*scale,navy+3*scale,nw-20*scale,2*scale,0x006AB8FF);
   }
-  label(b,nx+nw/2-(int)strlen(nav[i])*4,navy+navh/2-4,nav[i],1,i==selected?0x00FFFFFF:0x00DCEBFF);
+  label(b,nx+nw/2-(int)strlen(nav[i])*4*scale,navy+navh/2-4*scale,nav[i],1*scale,i==selected?0x00FFFFFF:0x00DCEBFF);
  }
- /* Five cards in RTL order, with the focused card enlarged exactly like the HTML. */
+ /* Five centered cards. The focused card grows and rises, as in the HTML. */
  for(j=0;j<5;j++){
   i=4-j;
   {
    int cw=(i==selected)?selw:cardw,ch=(i==selected)?selh:cardh;
-   int x=startx;
-   int k;
+   int x=startx,k;
    for(k=0;k<j;k++)x+=(k==4-selected?selw:cardw)+gap;
    {
-    int y=card_y+(i==selected?-4:0),rad=h*22/1080;
-    if(rad<12)rad=12;
+    int y=card_y+(i==selected?-4*scale:0),rad=h*22/1080;
+    if(rad<12*scale)rad=12*scale;
     if(i==selected){
-     round_box(b,x-5,y-5,cw+10,ch+10,rad+6,0x803A9FFF);
-     box(b,x+rad,y-3,cw-2*rad,3,0x007CC4FF);
+     round_box(b,x-5*scale,y-5*scale,cw+10*scale,ch+10*scale,rad+6*scale,0x803A9FFF);
+     box(b,x+rad,y-3*scale,cw-2*rad,3*scale,0x007CC4FF);
     }
     round_box(b,x,y,cw,ch,rad,i==selected?0xD00E57B8:0xB0102E63);
-    box(b,x+rad,y,cw-2*rad,1,i==selected?0x007CC4FF:0x385A8FC0);
+    box(b,x+rad,y,cw-2*rad,1*scale,i==selected?0x007CC4FF:0x385A8FC0);
     tile_art(b,x+cw/2-ch/3,y+ch/9,ch*2/3,i,i==selected);
-    label(b,x+cw/2-(int)strlen(names[i])*6,y+ch*3/4,names[i],2,0x00FFFFFF);
-    label(b,x+cw/2-(int)strlen(subs[i])*3,y+ch*3/4+27,subs[i],1,0x00D6E9FF);
+    label(b,x+cw/2-(int)strlen(names[i])*6*scale,y+ch*3/4,names[i],2*scale,0x00FFFFFF);
+    label(b,x+cw/2-(int)strlen(subs[i])*3*scale,y+ch*3/4+27*scale,subs[i],1*scale,0x00D6E9FF);
    }
   }
  }
- /* Bottom translucent control bar and controller hints. */
- box(b,0,h-68* h/1080,w,68*h/1080,0xD0030A1C);
- box(b,0,h-68*h/1080,w,2,0x404D9DDF);
- label(b,header_x,h-43*h/1080,"D PAD  SELECT",2,0x00F0F7FF);
- label(b,header_x+190* h/1080,h-43*h/1080,"X  ACCEPT",2,0x00F0F7FF);
- label(b,header_x+360* h/1080,h-43*h/1080,"O  BACK",2,0x00F0F7FF);
- label(b,w-header_x-190,h-43*h/1080,"PS5 LAUNCHER V61",1,0x00C4D8F0);
+ /* Bottom translucent control bar and the PlayStation button symbols. */
+ box(b,0,h-68*scale,w,68*scale,0xD0030A1C);
+ box(b,0,h-68*scale,w,2*scale,0x404D9DDF);
+ label(b,header_x,h-43*scale,"D PAD  SELECT",2*scale,0x00F0F7FF);
+ label(b,header_x+190*scale,h-43*scale,"X  ACCEPT",2*scale,0x00F0F7FF);
+ label(b,header_x+360*scale,h-43*scale,"O  BACK",2*scale,0x00F0F7FF);
+ label(b,w-header_x-190*scale,h-43*scale,"PS5 LAUNCHER V1",1*scale,0x00C4D8F0);
 }
 static void page(FB*b){
  int w=b->w,h=b->h,left=w/12,top=h/5,i;
