@@ -77,6 +77,19 @@ jobs:
           make
           make pkg
 
+      - name: Build minimal PS3 startup dialog test
+        working-directory: boot
+        env:
+          PS3DEV: ${{ github.workspace }}/toolchain/ps3dev
+          PSL1GHT: ${{ github.workspace }}/toolchain/psl1ght-sdk
+        run: |
+          set -euo pipefail
+          export PATH="$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin:$PATH"
+          test -s ../native/ICON0.PNG
+          make clean
+          make
+          make pkg
+
       - name: Upload build outputs
         uses: actions/upload-artifact@v4
         with:
@@ -92,4 +105,8 @@ jobs:
             smoke/rsx-smoke.self
             smoke/rsx-smoke.pkg
             smoke/rsx-smoke.gnpdrm.pkg
+            boot/boot-test.elf
+            boot/boot-test.self
+            boot/boot-test.pkg
+            boot/boot-test.gnpdrm.pkg
           if-no-files-found: error
