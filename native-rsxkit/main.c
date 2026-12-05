@@ -98,105 +98,13 @@ static void draw_header(void)
 }
 
 
-#define ICON_W 96
-#define ICON_H 96
-static uint8_t icon_pixels[4][192 * ICON_H * 4];
-static void icon_px(int n, int x, int y, uint8_t a)
-{
-    int k, slot, ox = 0;
-    if (x < 0 || x >= ICON_W || y < 0 || y >= ICON_H || n < 0 || n > 4) return;
-    slot = n < 3 ? n : 3;
-    if (n == 4) ox = 96;
-    k = (y * (slot == 3 ? 192 : 96) + x + ox) * 4;
-    icon_pixels[slot][k] = 224; icon_pixels[slot][k+1] = 246;
-    icon_pixels[slot][k+2] = 255; icon_pixels[slot][k+3] = a;
-}
-static void icon_disc(int n, int cx, int cy, int r)
-{
-    int x,y;
-    for (y=-r; y<=r; ++y) for (x=-r; x<=r; ++x)
-        if (x*x+y*y <= r*r) icon_px(n,cx+x,cy+y,255);
-}
-static void icon_ring(int n, int cx, int cy, int r, int thick)
-{
-    int x,y,lo=(r-thick)*(r-thick),hi=r*r;
-    for(y=-r;y<=r;++y) for(x=-r;x<=r;++x) {
-        int d=x*x+y*y; if(d>=lo && d<=hi) icon_px(n,cx+x,cy+y,255);
-    }
-}
-static void icon_line(int n,int x0,int y0,int x1,int y1,int thick)
-{
-    int dx=abs(x1-x0), sx=x0<x1?1:-1, dy=-abs(y1-y0), sy=y0<y1?1:-1;
-    int err=dx+dy,e2,x,y;
-    for(;;) {
-        for(y=-thick;y<=thick;++y) for(x=-thick;x<=thick;++x)
-            if(x*x+y*y<=thick*thick+1) icon_px(n,x0+x,y0+y,255);
-        if(x0==x1 && y0==y1) break;
-        e2=2*err; if(e2>=dy){err+=dy;x0+=sx;} if(e2<=dx){err+=dx;y0+=sy;}
-    }
-}
-static void build_icons(void)
-{
-    int i;
-    memset(icon_pixels,0,sizeof(icon_pixels));
-    /* USERS: two profile heads and shoulders */
-    icon_disc(0,35,29,12); icon_disc(0,66,34,10);
-    icon_ring(0,35,76,27,7); icon_ring(0,66,77,23,6);
-    /* GAMES: controller body, D-pad and action buttons */
-    icon_ring(1,48,51,34,7);
-    icon_line(1,23,49,43,49,5); icon_line(1,33,39,33,59,5);
-    icon_disc(1,65,43,5); icon_disc(1,77,55,5);
-    /* LIBRARY: three upright books */
-    icon_line(2,20,22,20,75,5); icon_line(2,43,17,43,75,5);
-    icon_line(2,66,24,66,75,5); icon_line(2,17,77,78,77,5);
-    icon_line(2,20,22,40,17,5); icon_line(2,43,17,63,24,5);
-    /* SETTINGS: gear-like ring with eight spokes */
-    icon_ring(3,48,48,25,8); icon_ring(3,48,48,9,5);
-    icon_line(3,48,7,48,20,5); icon_line(3,48,76,48,89,5);
-    icon_line(3,7,48,20,48,5); icon_line(3,76,48,89,48,5);
-    icon_line(3,19,19,28,28,5); icon_line(3,68,68,77,77,5);
-    icon_line(3,19,77,28,68,5); icon_line(3,68,28,77,19,5);
-    /* POWER: open-circle impression and power stem */
-    icon_ring(4,48,51,31,7);
-    for(i=0;i<18;++i) {
-        int a=i*5;
-        /* leave a gap at the top for the vertical power stem */
-        (void)a;
-    }
-    icon_line(4,48,7,48,48,6);
-}
+#include "icons.h"
 static void draw_icon(int n, float x, float y, float size)
 {
-    int slot = n < 3 ? n : 3;
-    float sx = n == 4 ? 96.0f : 0.0f;
-    rsxkit_ui_image_part(slot, x, y, size, size, sx, 0, 96, 96, 0xFFFFFFFFu);
+    rsxkit_ui_image_part(0, x, y, size, size,
+                         (float)(n * 64), 0.0f, 64.0f, 64.0f, 0xFFFFFFFFu);
 }
 
-static void rounded_panel(float x, float y, float w, float h, float radius,
-                            uint32_t top, uint32_t bottom)
-{
-    int i, bands = 28;
-    float band = h / (float)bands;
-    for (i = 0; i < bands; ++i) {
-        float yy = y + i * band;
-        float inset = 0.0f;
-        float edge_y = (i < 14) ? (yy + band * 0.5f - y) :
-                       (y + h - (yy + band * 0.5f));
-        if (edge_y < radius) {
-            float q = radius * radius - (radius - edge_y) * (radius - edge_y);
-            if (q > 0.0f) inset = radius - (float)sqrt(q);
-        }
-        {
-            float t = (float)i / (float)(bands - 1);
-            uint32_t rr = (uint32_t)((((top >> 24) & 255) * (1.0f-t)) + (((bottom >> 24) & 255) * t));
-            uint32_t gg = (uint32_t)((((top >> 16) & 255) * (1.0f-t)) + (((bottom >> 16) & 255) * t));
-            uint32_t bb = (uint32_t)((((top >> 8) & 255) * (1.0f-t)) + (((bottom >> 8) & 255) * t));
-            uint32_t aa = (uint32_t)(((top & 255) * (1.0f-t)) + ((bottom & 255) * t));
-            uint32_t color = (rr<<24) | (gg<<16) | (bb<<8) | aa;
-            rsxkit_ui_rect(x + inset, yy, w - inset * 2.0f, band + 1.0f, color);
-        }
-    }
-}
 static void draw_card(int index, float x, float y, float w, float h, int active)
 {
     static const char *names[5] = {"USERS", "GAMES", "LIBRARY", "SETTINGS", "POWER"};
@@ -294,16 +202,9 @@ int main(void)
         ioPadEnd();
         return 2;
     }
-    build_icons();
-    for (int icon_id = 0; icon_id < 3; ++icon_id) {
-        if (rsxkit_ui_image_set(icon_id, icon_pixels[icon_id], 96, 96) != RSXKIT_OK) {
-            printf("icon upload failed: %d\\n", icon_id);
-            rsxkit_shutdown(); ioPadEnd(); return 3;
-        }
-    }
-    if (rsxkit_ui_image_set(3, icon_pixels[3], 192, 96) != RSXKIT_OK) {
-        printf("combined icon upload failed\\n");
-        rsxkit_shutdown(); ioPadEnd(); return 4;
+    if (rsxkit_ui_image_set(0, p5_icons_rgba, 320, 64) != RSXKIT_OK) {
+        printf("premium icon atlas upload failed\\n");
+        rsxkit_shutdown(); ioPadEnd(); return 3;
     }
     while (running) {
         uint32_t pressed = 0;
