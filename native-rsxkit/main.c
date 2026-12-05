@@ -64,15 +64,15 @@ static void save_users(void){
 }
 static void rect(float x,float y,float w,float h,uint32_t c){rsxkit_ui_rect(x,y,w,h,c);}
 static void circle(float cx,float cy,float r,uint32_t c){
-    int i; for(i=0;i<100;i++){float yy=((float)i-50.0f)*r/50.0f;float half=sqrtf(r*r-yy*yy);rect(cx-half,cy+yy,half*2.0f, r/50.0f+1.2f,c);}
+    int i; for(i=0;i<48;i++){float yy=((float)i-50.0f)*r/50.0f;float half=sqrtf(r*r-yy*yy);rect(cx-half,cy+yy,half*2.0f, r/24.0f+1.2f,c);}
 }
 static void ring(float cx,float cy,float r,float thick,uint32_t c){
-    int i;for(i=0;i<48;i++){float a=(float)i*6.2831853f/48.0f;float x=cx+cosf(a)*r,y=cy+sinf(a)*r;rect(x-thick,y-thick,thick*2.0f,thick*2.0f,c);}
+    int i;for(i=0;i<32;i++){float a=(float)i*6.2831853f/32.0f;float x=cx+cosf(a)*r,y=cy+sinf(a)*r;rect(x-thick,y-thick,thick*2.0f,thick*2.0f,c);}
 }
 static void background(float t){
     int i;rsxkit_ui_gradient(0,0,W,H,0x03040BFFu,0x07132BFFu,0x09051AFFu,0x02040BFFu);
     /* Broad soft aurora ribbons. */
-    for(i=0;i<5;i++){
+    for(i=0;i<2;i++){
         rsxkit_wave q;memset(&q,0,sizeof(q));q.y=650.0f+(float)i*75.0f;
         q.depth=260.0f;q.amp[0]=38.0f+(float)i*7.0f;q.amp[1]=17.0f;
         q.freq[0]=0.72f;q.freq[1]=1.55f;q.speed[0]=0.018f+(float)i*0.003f;
@@ -80,15 +80,35 @@ static void background(float t){
         q.crest=(i&1)?0x5A8BFFFFu:0xA06CFFFFu;
         q.sheet=(i&1)?0x153C8A38u:0x361A6330u;rsxkit_ui_wave(&q,t);
     }
-    for(i=0;i<100;i++){
+    for(i=0;i<70;i++){
         float seed=(float)(i*97+31),x=fmodf(seed*19.73f,W);
         float y=fmodf(seed*11.37f+t*(9.0f+(float)(i%9)*3.0f),H);
         float z=(i%11==0)?4.0f:((i%3==0)?2.5f:1.4f);
         uint32_t c=(i%4==0)?0x82CFFFFFu:((i%4==1)?0xB49AFFFFu:0xDCEBFFFFu);
         rect(x-z,y-z,z*2.0f,z*2.0f,c);
     }
+    /* 3D perspective floor grid beneath the moving aurora. */
+    for(i=0;i<9;i++){
+        float u=(float)(i+1)/9.0f;
+        float y=690.0f+u*u*390.0f;
+        rect(0,y,W,1.5f,0x2459B080u);
+    }
+    for(i=0;i<17;i++){
+        float edge=(float)i/16.0f;
+        float x0=W*0.5f+(edge-0.5f)*W*0.12f;
+        float x1=edge*W;
+        float dx=x1-x0,dy=390.0f;
+        float len=sqrtf(dx*dx+dy*dy);
+        float ang=atan2f(dy,dx);
+        int k;
+        for(k=0;k<(int)len;k+=18){
+            float px=x0+cosf(ang)*(float)k;
+            float py=690.0f+sinf(ang)*(float)k;
+            rect(px,py,2.0f,2.0f,0x285CB080u);
+        }
+    }
     /* Large ambient light pools, built from translucent concentric rings. */
-    for(i=0;i<7;i++)ring(280.0f+(float)i*225.0f,210.0f+sinf(t*0.22f+i)*30.0f,110.0f+(float)(i%3)*28.0f,1.5f,0x142D78A0u);
+    for(i=0;i<4;i++)ring(280.0f+(float)i*225.0f,210.0f+sinf(t*0.22f+i)*30.0f,110.0f+(float)(i%3)*28.0f,1.5f,0x142D78A0u);
 }
 static void centered(float y,const char*s,float scale,uint32_t color){float tw=rsxkit_ui_text_width(s,scale);rsxkit_ui_text((W-tw)*0.5f,y,s,scale,color,0);}
 static void logo(float cx,float cy,float r){
@@ -105,7 +125,7 @@ static void welcome(void){
     centered(690,"PLAYSTATION USER HUB",2.5f,0xF4F8FFFFu);
     centered(755,"A NEW WAY TO START YOUR PS3",1.25f,0xA9CFFFFFu);
     ring(W*0.5f,900,33.0f,2.0f,0x70CFFFFFu);
-    centered(887,"PRESS X TO CONTINUE",1.35f,0xFFFFFFFFu);
+    centered(887,"PRESS X TO CONTINUE",1.8f,0xFFFFFFFFu);
 }
 static void avatar_draw(float cx,float cy,float r,int id,int active){
     static const uint32_t colors[8]={0x36B9FFFFu,0xB36CFFFFu,0xFF9A62FFu,0x54D6B0FFu,0xF06F9BFFu,0xE7C45EFFu,0x6D8CFFFFu,0x9DD86BFFu};
@@ -140,16 +160,17 @@ static void editor(void){
     centered(125,"CREATE NEW USER",2.4f,0xF6FAFFFFu);
     centered(195,"ENTER A NAME AND PICK AN AVATAR",1.1f,0xA9CFFFFFu);
     circle(W*.5f,345,74,0x10264AFFu);avatar_draw(W*.5f,345,68,avatar,1);
-    centered(465,"USE UP / DOWN TO CHANGE AVATAR",1.0f,0xD0E6FFFFu);
+    centered(465,"AVATAR PREVIEW",1.25f,0xD0E6FFFFu);
     rect(W*.5f-300,535,600,66,0x10264AE8u);ring(W*.5f,568,8,2,0x72C9FFFFu);
     rsxkit_ui_text(W*.5f-270,558,new_name[0]?new_name:"TYPE NAME BELOW",1.55f,0xFFFFFFFFu,20);
     for(i=0;i<30;i++){
         int row=i/10,col=i%10;float x=W*.5f-450.0f+(float)col*100.0f,y=660.0f+(float)row*82.0f;
         uint32_t c=(i==key_index)?0x3476BFFFu:0x112447D0u;
         circle(x,y,27,c);ring(x,y,28,1.3f,(i==key_index)?0xA8E6FFFFu:0x4779B0AAu);
-        rsxkit_ui_text(x-12,y-8,keys[i],0.88f,0xF1F7FFFFu,5);
+        rsxkit_ui_text(x-25,y-10,keys[i],1.25f,0xFFFFFFFFu,7);
     }
-    centered(940,"D-PAD MOVE   X TYPE / CONFIRM   O CANCEL",0.95f,0xB9D5F4FFu);
+    centered(930,"LEFT / RIGHT: MOVE   UP / DOWN: ROW   X: SELECT   O: BACK",1.15f,0xFFFFFFFFu);
+    centered(985,"TO SAVE: MOVE TO SAVE (BOTTOM ROW) THEN PRESS X",1.2f,0x8FE7FFFFu);
 }
 static void selected_user(void){
     background((float)frame_no/60.0f);
@@ -191,8 +212,7 @@ int main(void){
                 }else if(key_index==29)screen=1;
             }
             if(p&32u){} /* avatar selection is handled by dedicated shoulder-free sequence below */
-            if(p&1u)avatar=(avatar+7)%8;
-            if(p&2u)avatar=(avatar+1)%8;
+            /* Keep D-pad navigation dedicated to the on-screen keyboard. */
         }else if(screen==3){if(p&8u)screen=1;}
         if(!rsxkit_frame_ready())continue;
         rsxkit_frame_begin(0x030611u);rsxkit_ui_begin(W,H);
