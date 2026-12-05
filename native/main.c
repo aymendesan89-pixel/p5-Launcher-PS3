@@ -123,46 +123,15 @@ static void draw_wave(FB*b,int base,int amp,int period,int phase,int thick,uint3
 }
 static void background(FB*b){
  int y,x;
- /* Deep navy-to-blue vertical gradient. */
- for(y=0;y<b->h;y++){
-  int t=(y*100)/b->h;
-  int r=3+(t*3)/100,g=7+(t*12)/100,bl=25+(t*45)/100;
-  uint32_t c=(uint32_t)((r<<16)|(g<<8)|bl);
-  box(b,0,y,b->w,1,c);
- }
- /* Subtle blue atmospheric glow behind the dashboard. */
- box(b,0,b->h/3,b->w,b->h/3,0x00091435);
- /* Small distant stars, deterministic and inexpensive to render. */
- for(x=0;x<42;x++){
-  int sx=(x*197+83)%b->w,sy=(x*113+41)%(b->h*3/4);
-  int sz=(x%7==0)?3:2;
-  box(b,sx,sy,sz,sz,(x%4==0)?0x004A9DFF:0x00204E9A);
- }
- /* Layered flowing light ribbons across the lower half. */
- draw_wave(b,b->h*3/4,b->h/3,b->w*3/2,0,13,0x000A2868);
- draw_wave(b,b->h*3/4-8,b->h/3,b->w*3/2,b->w/5,7,0x00104DAA);
- draw_wave(b,b->h*3/4-12,b->h/3,b->w*3/2,b->w/5,3,0x00308CFF);
- draw_wave(b,b->h*4/5,b->h/4,b->w*5/4,b->w/2,5,0x00134C9B);
- draw_wave(b,b->h*4/5-4,b->h/4,b->w*5/4,b->w/2,2,0x0044A9FF);
- /* PlayStation-inspired outline symbols near the bottom-right. */
- {
-  int s=b->h/10,cy=b->h*4/5,cx=b->w*3/4,i;
-  uint32_t glow=0x00245FAF,bright=0x003B8FFF;
-  draw_line(b,cx,cy-s,cx-s,cy+s,4,glow);draw_line(b,cx-s,cy+s,cx+s,cy+s,4,glow);draw_line(b,cx+s,cy+s,cx,cy-s,4,bright);
-  cx+=s*2;
-  for(i=0;i<360;i+=4){int a=i*314/180;int dx=(s*3/4);int xx=cx+(dx*(i<180?1:-1));(void)a;(void)xx;}
-  for(i=-s;i<=s;i+=2){
-   int yy=(i*i*s)/(s*s);
-   box(b,cx+s/2+i,cy+yy,2,2,bright);
-   box(b,cx+s/2+i,cy-yy,2,2,bright);
-  }
-  cx+=s*2;
-  draw_line(b,cx-s/2,cy-s,cx+s/2,cy+s,5,glow);
-  draw_line(b,cx-s/2,cy+s,cx+s/2,cy-s,5,bright);
-  cx+=s*2;
-  draw_line(b,cx-s,cy-s,cx+s,cy-s,4,glow);draw_line(b,cx+s,cy-s,cx+s,cy+s,4,glow);
-  draw_line(b,cx+s,cy+s,cx-s,cy+s,4,glow);draw_line(b,cx-s,cy+s,cx-s,cy-s,4,bright);
- }
+ for(y=0;y<b->h;y++){int t=(y*100)/b->h;int r=2+(t*2)/100,g=5+(t*9)/100,bl=20+(t*32)/100;box(b,0,y,b->w,1,(uint32_t)((r<<16)|(g<<8)|bl));}
+ box(b,0,b->h/3,b->w,b->h/3,0x00091C4B);
+ draw_line(b,-b->w/5,b->h*4/5,b->w/2,b->h*3/5,18,0x00091D55);
+ draw_line(b,-b->w/5,b->h*4/5,b->w/2,b->h*3/5,5,0x00134FAD);
+ draw_line(b,b->w/3,b->h*4/5,b->w*4/5,b->h/2,14,0x000D2D70);
+ draw_line(b,b->w/3,b->h*4/5,b->w*4/5,b->h/2,4,0x00216FE0);
+ draw_line(b,b->w*2/3,b->h*4/5,b->w*6/5,b->h/2,12,0x000C2862);
+ draw_line(b,b->w*2/3,b->h*4/5,b->w*6/5,b->h/2,3,0x001C61C8);
+ for(x=0;x<48;x++){int sx=(x*197+83)%b->w,sy=(x*113+41)%(b->h*3/4);int sz=(x%9==0)?3:1;box(b,sx,sy,sz,sz,(x%4==0)?0x0067AFFF:0x002B5B9A);}
 }
 static void header(FB*b,const char*name){
  int left=b->w/12,top=b->h/9;
@@ -193,33 +162,38 @@ static void tile_art(FB*b,int x,int y,int size,int kind,int active){
  }
 }
 static void dashboard(FB*b){
- int w=b->w,h=b->h,left=w/12,top=h/8,cw=w/5,ch=h/4,gap=w/40,i;
+ int w=b->w,h=b->h,left=w/18,top=h/13,cardw=w/5,cardh=h*7/16,gap=w/45,i;
  const char*names[4]={"GAMES","LIBRARY","USERS","SETTINGS"};
+ const char*subs[4]={"PLAY YOUR GAMES","GAMES AND APPS","CHOOSE PROFILE","PERSONALIZE"};
  background(b);
- /* Soft geometric bands keep the UI lightweight for the PS3 RSX. */
- box(b,left,top+72,w-left*2,h/7,0x00101D38);
- box(b,left,top+72,5,h/7,0x006C8CFF);
- label(b,left+28,top/2,"PLAYSTATION",3,0x00F4F6FF);
- label(b,left+28,top/2+32,"WELCOME BACK",1,0x0096A0B5);
- label(b,w-left-150,top/2+8,"PS3 SYSTEM",1,0x0096A0B5);
- label(b,left+28,top+104,"WHAT DO YOU WANT TO PLAY",2,0x00DCE8FF);
- for(i=0;i<4;i++){
-  int x=left+i*(cw+gap),y=h/2-ch/2+36;
-  uint32_t panel=i==selected?0x00243C72:0x00131E35;
-  box(b,x+5,y+7,cw,ch,0x00030710);
-  box(b,x,y,cw,ch,panel);
-  box(b,x,y,cw,5,i==selected?0x006C8CFF:0x0030405A);
-  tile_art(b,x+cw/2-ch/2,y+18,ch-36,i,i==selected);
-  label(b,x+16,y+ch-32,names[i],2,i==selected?0x00FFFFFF:0x0096A0B5);
-  if(i==selected){
-   box(b,x,y+ch+12,cw,4,0x006C8CFF);
-   box(b,x,y+ch+20,32,2,0x00DCE8FF);
+ label(b,left,top,"PS5 LAUNCHER",4,0x00FFFFFF);
+ label(b,left+2,top+31,"FOR PS3",2,0x00AFC8F5);
+ label(b,w-left-126,top+5,"PS3 SYSTEM",1,0x00B8C9E8);
+ {
+  int navy=h/5,navh=h/12,navx=w/4,navw=w*3/5;
+  box(b,navx,navy,navw,navh,0x00101D3B);
+  box(b,navx,navy+navh-2,navw,1,0x00233E70);
+  for(i=0;i<4;i++){int nx=navx+i*(navw/4),nw=navw/4;
+   if(i==selected){box(b,nx+4,navy+3,nw-8,navh-6,0x00203F82);box(b,nx+4,navy+3,nw-8,3,0x0048A8FF);box(b,nx+4,navy+3,3,navh-6,0x0048A8FF);}
+   label(b,nx+nw/2-((int)strlen(names[i])*6),navy+navh/2-4,names[i],1,i==selected?0x00FFFFFF:0x009CB4D8);
   }
  }
- box(b,left,h-88,w-left*2,1,0x0030405A);
- label(b,left+8,h-65,"ARROWS MOVE",1,0x0096A0B5);
- label(b,left+190,h-65,"CROSS OPEN",1,0x0096A0B5);
- label(b,w-190,h-65,"CIRCLE BACK",1,0x00FFFFFF);
+ label(b,left,h*33/100,"WHAT DO YOU WANT TO PLAY",2,0x00EAF4FF);
+ for(i=0;i<4;i++){
+  int x=left+i*(cardw+gap),y=h*39/100,active=(i==selected);
+  uint32_t panel=active?0x00152F68:0x000C1A36;
+  if(active){box(b,x-5,y-5,cardw+10,cardh+10,0x001A64C8);box(b,x-3,y-3,cardw+6,cardh+6,0x002B91FF);}
+  box(b,x+7,y+9,cardw,cardh,0x00020713);box(b,x,y,cardw,cardh,panel);
+  box(b,x,y,cardw,3,active?0x0074C7FF:0x002A568D);box(b,x,y+cardh-3,cardw,3,active?0x0046A8FF:0x001A355E);
+  box(b,x,y,3,cardh,active?0x0065C2FF:0x001A355E);box(b,x+cardw-3,y,3,cardh,active?0x0065C2FF:0x001A355E);
+  tile_art(b,x+cardw/2-cardh/3,y+cardh/9,cardh*2/3,i,active);
+  label(b,x+18,y+cardh*3/4,names[i],2,0x00FFFFFF);
+  label(b,x+18,y+cardh*3/4+23,subs[i],1,active?0x00BBD8FF:0x008FA9D0);
+ }
+ box(b,left,h*91/100,w-left*2,1,0x00233E70);
+ label(b,left+8,h*93/100,"D PAD  SELECT",1,0x00C2D3EE);
+ label(b,left+190,h*93/100,"CROSS  OPEN",1,0x00C2D3EE);
+ label(b,w-left-155,h*93/100,"CIRCLE  BACK",1,0x00C2D3EE);
 }
 static void page(FB*b){
  int w=b->w,h=b->h,left=w/12,top=h/5,i;
