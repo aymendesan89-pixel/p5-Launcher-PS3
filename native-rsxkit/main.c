@@ -71,11 +71,13 @@ static int open_ps3_keyboard(void){
 }
 static void finish_ps3_keyboard(void){
     int i,n=0;
+    u16 *result_text=NULL;
     if(osk_event==1){
         memset(&osk_result,0,sizeof(osk_result));
         if(oskGetInputText(&osk_result)==0 && osk_result.res==OSK_OK && osk_result.str){
+            result_text=osk_result.str;
             for(i=0;i<osk_result.len && n<NAME_LEN;i++){
-                uint32_t ch=(uint32_t)osk_result.str[i];
+                uint32_t ch=(uint32_t)result_text[i];
                 if(ch>=32u && ch<=126u)new_name[n++]=(char)ch;
                 else if(ch>=160u && n<NAME_LEN)new_name[n++]='?';
             }
