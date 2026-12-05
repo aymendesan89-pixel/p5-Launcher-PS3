@@ -148,7 +148,7 @@ static void page(FB*b){
  else label(b,left,h-112,"SETTINGS CONTROLS NOT IMPLEMENTED",1,0x00E0B8A0);
 }
 int main(int argc,char**argv){
- int cur=0,i,init_error=0,pad_ready,rsx_healthy=1;uint32_t previous=0;unsigned int up_hold=0,down_hold=0;(void)argc;(void)argv;
+ int cur=0,i,init_error=0,pad_ready,rsx_healthy=1;uint32_t previous=0;unsigned int up_hold=0,down_hold=0,left_hold=0,right_hold=0;(void)argc;(void)argv;
  if(sysUtilRegisterCallback(SYSUTIL_EVENT_SLOT0,callback,NULL)!=SYSUTIL_OK) return 31;
  if(video_init(&init_error)!=0){sysUtilUnregisterCallback(SYSUTIL_EVENT_SLOT0);return 40+(init_error?init_error:99);}
  /* Controller initialization is optional: never quit to XMB just because
@@ -167,14 +167,20 @@ int main(int argc,char**argv){
     if(d.BTN_DOWN)buttons|=2u;
     if(d.BTN_CROSS)buttons|=4u;
     if(d.BTN_CIRCLE)buttons|=8u;
-    /* Direction keys repeat while held: immediate first move, then 300 ms delay and 100 ms repeat at 60 Hz. */
+    if(d.BTN_LEFT)buttons|=16u;
+    if(d.BTN_RIGHT)buttons|=32u;
+    /* D-pad repeats while held: immediate move, then 300 ms delay and 100 ms repeat at 60 Hz. */
     pressed=(buttons&12u)&~previous;
     if(buttons&1u){up_hold++;if(up_hold==1u||(up_hold>=18u&&((up_hold-18u)%6u)==0u))pressed|=1u;}else up_hold=0;
     if(buttons&2u){down_hold++;if(down_hold==1u||(down_hold>=18u&&((down_hold-18u)%6u)==0u))pressed|=2u;}else down_hold=0;
+    if(buttons&16u){left_hold++;if(left_hold==1u||(left_hold>=18u&&((left_hold-18u)%6u)==0u))pressed|=16u;}else left_hold=0;
+    if(buttons&32u){right_hold++;if(right_hold==1u||(right_hold>=18u&&((right_hold-18u)%6u)==0u))pressed|=32u;}else right_hold=0;
     previous=buttons;
     if(screen==0){
      if(pressed&1u)selected=(selected+3)%4;
      if(pressed&2u)selected=(selected+1)%4;
+     if(pressed&16u)selected=(selected+3)%4;
+     if(pressed&32u)selected=(selected+1)%4;
      if(pressed&4u){screen=selected+1;page_selected=0;}
     }else{
      if(pressed&1u)page_selected=(page_selected+2)%3;
