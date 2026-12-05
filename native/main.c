@@ -34,6 +34,9 @@ static float music_phase=0.0f, sfx_phase=0.0f;
 static int sfx_samples=0;
 static float sfx_frequency=1100.0f;
 static unsigned int music_sample=0;
+static unsigned int anim_frame=0;
+static float sine_lut[256];
+static uint32_t music_phase_q=0, tone_phase_q=0;
 
 static void callback(uint64_t s,uint64_t p,void*u){(void)p;(void)u;if(s==SYSUTIL_EXIT_GAME)running=0;}
 /* Never park the RSX on gcmSetWaitFlip: poll on the PPU with a hard timeout. */
@@ -132,13 +135,13 @@ static void draw_wave(FB*b,int base,int amp,int period,int phase,int thick,uint3
  }
 }
 static void background(FB*b){
- int y,x;
+ int y,x; anim_frame++;
  for(y=0;y<b->h;y++){int t=(y*100)/b->h;int r=2+(t*2)/100,g=5+(t*9)/100,bl=20+(t*32)/100;box(b,0,y,b->w,1,(uint32_t)((r<<16)|(g<<8)|bl));}
  box(b,0,b->h/3,b->w,b->h/3,0x00091C4B);
- draw_line(b,-b->w/5,b->h*4/5,b->w/2,b->h*3/5,18,0x00091D55);
- draw_line(b,-b->w/5,b->h*4/5,b->w/2,b->h*3/5,5,0x00134FAD);
- draw_line(b,b->w/3,b->h*4/5,b->w*4/5,b->h/2,14,0x000D2D70);
- draw_line(b,b->w/3,b->h*4/5,b->w*4/5,b->h/2,4,0x00216FE0);
+ draw_wave(b,b->h*4/5,b->h/7,b->w/2,(int)(anim_frame*2u),18,0x00091D55);
+ draw_wave(b,b->h*4/5,b->h/7,b->w/2,(int)(anim_frame*2u),5,0x00134FAD);
+ draw_wave(b,b->h*3/5,b->h/9,b->w/3,(int)(anim_frame*3u),14,0x000D2D70);
+ draw_wave(b,b->h*3/5,b->h/9,b->w/3,(int)(anim_frame*3u),4,0x00216FE0);
  draw_line(b,b->w*2/3,b->h*4/5,b->w*6/5,b->h/2,12,0x000C2862);
  draw_line(b,b->w*2/3,b->h*4/5,b->w*6/5,b->h/2,3,0x001C61C8);
  for(x=0;x<48;x++){int sx=(x*197+83)%b->w,sy=(x*113+41)%(b->h*3/4);int sz=(x%9==0)?3:1;box(b,sx,sy,sz,sz,(x%4==0)?0x0067AFFF:0x002B5B9A);}
@@ -150,25 +153,38 @@ static void header(FB*b,const char*name){
  label(b,left,b->h-58,"CIRCLE BACK",1,0x0096A0B5);
 }
 static void tile_art(FB*b,int x,int y,int size,int kind,int active){
- uint32_t accent=active?0x006C8CFF:0x00445B83;
- int mid=x+size/2, top=y+size/2;
+ uint32_t glow=active?0x0078D8FF:0x004A83C7;
+ int mid=x+size/2,cy=y+size/2;
  if(kind==0){
-  box(b,mid-size/5,top-size/5,size*2/5,size*2/5,accent);
-  box(b,mid-size/8,top-size/8,size/4,size/4,0x00DCE8FF);
-  box(b,mid-size/3,top+size/4,size*2/3,3,accent);
+  draw_line(b,mid-size/3,cy+size/8,mid-size/4,cy-size/8,size/7,glow);
+  draw_line(b,mid-size/4,cy-size/8,mid+size/4,cy-size/8,size/7,glow);
+  draw_line(b,mid+size/4,cy-size/8,mid+size/3,cy+size/8,size/7,glow);
+  draw_line(b,mid-size/3,cy+size/8,mid-size/3,cy+size/4,size/7,glow);
+  draw_line(b,mid+size/3,cy+size/8,mid+size/3,cy+size/4,size/7,glow);
+  box(b,mid-size/4,cy-size/3,size/9,size/3,0x00EAF6FF);
+  box(b,mid-size/3,cy-size/4,size/3,size/9,0x00EAF6FF);
+  box(b,mid+size/7,cy-size/4,size/12,size/12,0x00FFFFFF);
+  box(b,mid+size/4,cy-size/7,size/12,size/12,0x00FFFFFF);
+  box(b,mid+size/7,cy+size/12,size/12,size/12,0x00FFFFFF);
+  box(b,mid+size/4,cy+size/8,size/12,size/12,0x00FFFFFF);
  }else if(kind==1){
-  box(b,mid-size/3,top-size/4,size*2/3,size/2,accent);
-  box(b,mid-size/4,top-size/6,size/2,size/3,0x00DCE8FF);
-  box(b,mid-size/3,top+size/3,size*2/3,3,accent);
+  box(b,mid-size/3,cy-size/3,size/4,size/4,glow);
+  box(b,mid+size/12,cy-size/3,size/4,size/4,0x00BCEBFF);
+  box(b,mid-size/3,cy+size/12,size/4,size/4,0x0086BFFF);
+  box(b,mid+size/12,cy+size/12,size/4,size/4,0x00EAF6FF);
  }else if(kind==2){
-  box(b,mid-size/4,top-size/3,size/2,size*2/3,accent);
-  box(b,mid-size/6,top-size/4,size/3,size/3,0x00DCE8FF);
-  box(b,mid-size/6,top+size/6,size/3,3,0x00070B18);
+  box(b,mid-size/10,cy-size/3,size/5,size/5,0x00EAF6FF);
+  draw_line(b,mid-size/3,cy+size/4,mid-size/4,cy-size/12,size/10,glow);
+  draw_line(b,mid-size/4,cy-size/12,mid+size/4,cy-size/12,size/10,glow);
+  draw_line(b,mid+size/4,cy-size/12,mid+size/3,cy+size/4,size/10,glow);
+  draw_line(b,mid-size/3,cy+size/4,mid+size/3,cy+size/4,size/10,glow);
  }else{
-  box(b,mid-size/3,top-size/3,size*2/3,size*2/3,accent);
-  box(b,mid-size/5,top-size/5,size*2/5,size*2/5,0x00DCE8FF);
-  box(b,mid-2,top-size/3,4,size*2/3,0x00070B18);
-  box(b,mid-size/3,top-2,size*2/3,4,0x00070B18);
+  box(b,mid-size/5,cy-size/5,size*2/5,size*2/5,glow);
+  box(b,mid-size/9,cy-size/9,size*2/9,size*2/9,0x000B1B3B);
+  box(b,mid-size/12,cy-size/3,size/6,size/7,0x00BDEBFF);
+  box(b,mid-size/12,cy+size/5,size/6,size/7,0x00BDEBFF);
+  box(b,mid-size/3,cy-size/12,size/7,size/6,0x00BDEBFF);
+  box(b,mid+size/5,cy-size/12,size/7,size/6,0x00BDEBFF);
  }
 }
 
@@ -182,6 +198,7 @@ static int audio_init(void){
  if(audioPortOpen(&p,&audio_port)!=0){audioQuit();return 0;}
  if(audioGetPortConfig(audio_port,&audio_cfg)!=0){audioPortClose(audio_port);audioQuit();return 0;}
  audio_write_block=1;
+ {int k;for(k=0;k<256;k++)sine_lut[k]=sinf(6.2831853f*(float)k/256.0f);}
  if(audioPortStart(audio_port)!=0){audioPortClose(audio_port);audioQuit();return 0;}
  audio_ready=1; return 1;
 }
@@ -198,22 +215,18 @@ static void audio_pump(void){
   for(i=0;i<AUDIO_BLOCK_SAMPLES;i++){
    float sample=0.0f;
    if(music_enabled){
-    static const float notes[4]={110.00f,130.81f,146.83f,98.00f};
+    static const uint32_t inc[4]={9838265u,11718030u,13153337u,8778630u};
     unsigned int section=(music_sample/144000u)%4u;
-    float t=(float)music_sample/48000.0f, freq=notes[section];
-    sample=0.025f*sinf(music_phase)+0.012f*sinf(music_phase*1.5f)+
-      0.008f*sinf(6.2831853f*(freq*2.0f)*t);
-    music_phase+=6.2831853f*freq/48000.0f;
-    if(music_phase>6.2831853f)music_phase-=6.2831853f;
+    music_phase_q+=inc[section];
+    sample=0.020f*sine_lut[(music_phase_q>>24)&255u]+0.009f*sine_lut[(music_phase_q>>23)&255u];
    }
    if(sfx_samples>0){
-    sample+=0.08f*((float)sfx_samples/3000.0f)*sinf(sfx_phase);
-    sfx_phase+=6.2831853f*sfx_frequency/48000.0f;
-    if(sfx_phase>6.2831853f)sfx_phase-=6.2831853f;
+    tone_phase_q+=(uint32_t)(sfx_frequency*89.478485f);
+    sample+=0.055f*((float)sfx_samples/3000.0f)*sine_lut[(tone_phase_q>>24)&255u];
     sfx_samples--;
    }
-   if(sample>0.15f)sample=0.15f;
-   if(sample< -0.15f)sample=-0.15f;
+   if(sample>0.12f)sample=0.12f;
+   if(sample< -0.12f)sample=-0.12f;
    out[i*2]=sample; out[i*2+1]=sample; music_sample++;
   }
   audio_write_block=(audio_write_block+1)%AUDIO_BLOCK_8;
@@ -268,8 +281,8 @@ static void dashboard(FB*b){
  }
  box(b,left,h*91/100,w-left*2,1,0x00233E70);
  label(b,left+8,h*93/100,"D PAD  SELECT",1,0x00C2D3EE);
- label(b,left+190,h*93/100,"CROSS  OPEN",1,0x00C2D3EE);
- label(b,w-left-155,h*93/100,"CIRCLE  BACK",1,0x00C2D3EE);
+ label(b,left+190,h*93/100,"X  ENTER / OPEN",2,0x00FFFFFF);
+ label(b,w-left-155,h*93/100,"O  BACK",2,0x00C2D3EE);
 }
 static void page(FB*b){
  int w=b->w,h=b->h,left=w/12,top=h/5,i;
@@ -352,9 +365,9 @@ int main(int argc,char**argv){
     }
    }
   }
+  audio_pump();
   if(screen==0)dashboard(&fb[cur]);else page(&fb[cur]);
   if(quick_menu)quick_menu_draw(&fb[cur]);
-  audio_pump();
   if(!present(fb[cur].id)){rsx_healthy=0;break;}
   cur=(cur+1)%NBUF;
   /* VSYNC is the frame clock; do not add a second 16 ms sleep here,
