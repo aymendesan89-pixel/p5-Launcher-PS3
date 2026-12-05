@@ -87,6 +87,7 @@ static void finish_ps3_keyboard(void){
     }
     if(osk_event){osk_event=0;osk_open=0;}
 }
+static void save_users(void);
 static void save_profile(void){
     if(!new_name[0] || user_count>=MAX_USERS)return;
     strncpy(users[user_count].name,new_name,NAME_LEN);
