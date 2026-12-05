@@ -37,9 +37,10 @@ jobs:
             --output "$RUNNER_TEMP/astro-bot.jpg"
           convert "$RUNNER_TEMP/astro-bot.jpg" -auto-orient -resize '320x180^' \
             -gravity center -extent 320x180 -depth 8 RGBA:"$RUNNER_TEMP/astro-bot.rgba"
-          python3 - <<'PY'
+          python3 - "$RUNNER_TEMP/astro-bot.rgba" <<'PY'
+          import sys
           from pathlib import Path
-          data = Path("$RUNNER_TEMP/astro-bot.rgba").read_bytes()
+          data = Path(sys.argv[1]).read_bytes()
           assert len(data) == 320 * 180 * 4, len(data)
           out = Path("native-rsxkit/astro_wallpaper.h")
           with out.open("w") as f:
