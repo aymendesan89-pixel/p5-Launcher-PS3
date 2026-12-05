@@ -169,35 +169,42 @@ static void library_screen(void){
     rsxkit_ui_text(650,1030,"D-PAD: MOVE    X: PLAY    O: HOME",0.72f,0x9EDBFFFFu,40);
 }
 
+static void store_unavailable_screen(void){
+    background();
+    centered(300,"PLAYSTATION STORE",2.4f,0xFFFFFFFFu);
+    centered(430,"OFFICIAL PS3 STORE APP WAS NOT FOUND",1.15f,0xBBD8FFFFu);
+    centered(505,"Install or restore the official Store app, then try again",0.82f,0xFFFFFFFFu);
+    centered(850,"PRESS O TO RETURN",1.0f,0x8EDBFFFFu);
+}
 static void home(void){
-    static const char *titles[3]={"GAME LIBRARY","SETTINGS","ABOUT"};
+    static const char *titles[4]={"GAME LIBRARY","STORE","SETTINGS","ABOUT"};
     int i;
     background();
     arabic_part(0,260,320,48,770,62,380,58);
     centered(160,"ASTRO BOT",3.3f,0xFFFFFFFFu);
     centered(225,"PS5 PREMIUM V",1.35f,0xD6E9FFFFu);
 
-    for(i=0;i<3;i++){
-        float cx=360.0f+(float)i*600.0f;
-        float card_x=cx-205.0f;
+    for(i=0;i<4;i++){
+        float cx=240.0f+(float)i*480.0f;
+        float card_x=cx-180.0f;
         uint32_t panel=(i==selected)?0x1768BBDCu:0x07152CB8u;
-        rsxkit_ui_rect(card_x,385,410,340,panel);
+        rsxkit_ui_rect(card_x,385,360,340,panel);
         if(i==selected){
-            rsxkit_ui_rect(card_x,385,410,5,0x8EDBFFFFu);
-            rsxkit_ui_rect(card_x,720,410,5,0x8EDBFFFFu);
+            rsxkit_ui_rect(card_x,385,360,5,0x8EDBFFFFu);
+            rsxkit_ui_rect(card_x,720,360,5,0x8EDBFFFFu);
             rsxkit_ui_rect(card_x,385,5,340,0x8EDBFFFFu);
-            rsxkit_ui_rect(card_x+405,385,5,340,0x8EDBFFFFu);
+            rsxkit_ui_rect(card_x+355,385,5,340,0x8EDBFFFFu);
         }
-        if(atlas_ready){
+        if(atlas_ready && i!=1){
             if(i==0)rsxkit_ui_image_part(1,cx-76,435,152,152,0,0,96,96,0xFFFFFFFFu);
-            else if(i==1)rsxkit_ui_image_part(1,cx-76,435,152,152,112,0,96,112,0xFFFFFFFFu);
+            else if(i==2)rsxkit_ui_image_part(1,cx-76,435,152,152,112,0,96,112,0xFFFFFFFFu);
             else rsxkit_ui_image_part(1,cx-76,435,152,152,224,0,96,96,0xFFFFFFFFu);
-            if(i==0)arabic_part(0,112,320,42,cx-190,625,380,58);
-            else if(i==1)arabic_part(0,162,320,42,cx-190,625,380,58);
-            else arabic_part(0,212,320,42,cx-190,625,380,58);
+            if(i==0)arabic_part(0,112,320,42,cx-170,625,340,58);
+            else if(i==2)arabic_part(0,162,320,42,cx-170,625,340,58);
+            else arabic_part(0,212,320,42,cx-170,625,340,58);
         }else{
             float tw=rsxkit_ui_text_width(titles[i],1.5f);
-            rsxkit_ui_text(cx-tw*0.5f,650,titles[i],1.5f,0xFFFFFFFFu,32);
+            rsxkit_ui_text(cx-tw*0.5f,650,titles[i],1.25f,0xFFFFFFFFu,32);
         }
     }
     arabic_part(0,375,320,38,660,900,600,52);
@@ -229,6 +236,8 @@ int main(void){
         read_pads(&p);
         if(welcome_screen){
             if(p&4u)welcome_screen=0;
+        }else if(screen_mode==2){
+            if(p&8u)screen_mode=0;
         }else if(screen_mode==1){
             int row=game_selected/6, col=game_selected%6;
             if(p&16u){ if(col>0)game_selected--; }
@@ -243,16 +252,22 @@ int main(void){
                 snprintf(library_message,sizeof(library_message),"Could not launch this item directly");
             }
         }else{
-            if(p&16u)selected=(selected+2)%3;
-            if(p&32u)selected=(selected+1)%3;
+            if(p&16u)selected=(selected+3)%4;
+            if(p&32u)selected=(selected+1)%4;
             if(p&8u)welcome_screen=1;
             if((p&4u)&&selected==0){scan_games();screen_mode=1;}
-            else if(p&4u)frame_no++;
+            else if((p&4u)&&selected==1){
+                const char *store_eboot="/dev_hdd0/game/NPXS10015/USRDIR/EBOOT.BIN";
+                if(file_exists(store_eboot)){
+                    int src=sysProcessExitSpawn2(store_eboot,NULL,NULL,NULL,0,1001,SYS_PROCESS_SPAWN_STACK_SIZE_1M);
+                    if(src!=0)screen_mode=2;
+                }else screen_mode=2;
+            }else if(p&4u)frame_no++;
         }
         if(!rsxkit_frame_ready())continue;
         rsxkit_frame_begin(0x020817u);
         rsxkit_ui_begin(W,H);
-        if(welcome_screen)splash();else if(screen_mode==1)library_screen();else home();
+        if(welcome_screen)splash();else if(screen_mode==1)library_screen();else if(screen_mode==2)store_unavailable_screen();else home();
         rsxkit_ui_end();
         rsxkit_frame_end();
         frame_no++;
