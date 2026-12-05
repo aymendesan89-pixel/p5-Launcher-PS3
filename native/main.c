@@ -330,9 +330,9 @@ static void dashboard(FB*b){
  if(scale<1)scale=1;
  int header_x=w*46/1920,header_y=h*26/1080;
  int navw=w*1000/1920,navh=h*52/1080,navx=(w-navw)/2,navy=h*105/1080;
- int cardw=w*215/1920,cardh=h*235/1080,selw=w*268/1920,selh=h*278/1080;
- int gap=w*20/1920,total=cardw*4+selw+gap*4,startx=(w-total)/2;
- int card_y=h*43/100;
+ int cardw=w*192/1920,cardh=h*445/1080,selw=w*238/1920,selh=h*485/1080;
+ int gap=w*22/1920,total=cardw*4+selw+gap*4,startx=(w-total)/2;
+ int card_y=h*55/100;
  const char*nav[5]={"HOME","GAMES","LIBRARY","USERS","SETTINGS"};
  const char*names[5]={"GAMES","LIBRARY","USERS","SETTINGS","PLAYSTATION"};
  const char*subs[5]={"PLAY YOUR GAMES","GAMES AND APPS","CHOOSE PROFILE","CUSTOMIZE","PLAYSTATION STORE"};
@@ -377,9 +377,9 @@ static void dashboard(FB*b){
     }
     round_box(b,x,y,cw,ch,rad,i==selected?0xD00E57B8:0xB0102E63);
     box(b,x+rad,y,cw-2*rad,1*scale,i==selected?0x007CC4FF:0x385A8FC0);
-    tile_art(b,x+cw/2-ch/3,y+ch/9,ch*2/3,i,i==selected);
-    label(b,x+cw/2-(int)strlen(names[i])*6*scale,y+ch*3/4,names[i],2*scale,0x00FFFFFF);
-    label(b,x+cw/2-(int)strlen(subs[i])*3*scale,y+ch*3/4+27*scale,subs[i],1*scale,0x00D6E9FF);
+    tile_art(b,x+cw/2-cw*34/100,y+ch*20/100,cw*68/100,i,i==selected);
+    label(b,x+cw/2-(int)strlen(names[i])*6*scale,y+ch*67/100,names[i],2*scale,0x00FFFFFF);
+    label(b,x+cw/2-(int)strlen(subs[i])*3*scale,y+ch*77/100,subs[i],1*scale,0x00D6E9FF);
    }
   }
  }
