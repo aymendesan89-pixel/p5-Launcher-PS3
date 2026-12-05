@@ -106,6 +106,29 @@ static void box(FB*b,int x,int y,int w,int h,uint32_t c){
  int yy,xx;if(x<0){w+=x;x=0;}if(y<0){h+=y;y=0;}if(x+w>b->w)w=b->w-x;if(y+h>b->h)h=b->h-y;if(w<=0||h<=0)return;
  for(yy=y;yy<y+h;yy++){uint32_t*q=b->p+yy*(b->pitch/4)+x;for(xx=0;xx<w;xx++)q[xx]=c;}
 }
+
+static void round_box(FB*b,int x,int y,int w,int h,int radius,uint32_t c){
+ int yy,xx;
+ if(w<=0||h<=0)return;
+ if(radius<0)radius=0;
+ if(radius>w/2)radius=w/2;
+ if(radius>h/2)radius=h/2;
+ for(yy=0;yy<h;yy++){
+  int inset=0,dy=0;
+  if(yy<radius)dy=radius-yy;
+  else if(yy>=h-radius)dy=yy-(h-radius-1);
+  if(dy>0){int q=radius*radius-dy*dy;if(q<0)q=0;inset=radius-(int)sqrtf((float)q);}
+  for(xx=x+inset;xx<x+w-inset;xx++){
+   int px=xx,py=y+yy;
+   if(px>=0&&px<b->w&&py>=0&&py<b->h)b->p[py*(b->pitch/4)+px]=c;
+  }
+ }
+}
+static void round_frame(FB*b,int x,int y,int w,int h,int radius,int thick,uint32_t c){
+ round_box(b,x,y,w,h,radius,c);
+ round_box(b,x+thick,y+thick,w-2*thick,h-2*thick,radius>thick?radius-thick:0,0x000A1A3A);
+}
+
 /* 5x7 glyphs: A-Z then 0-9. */
 static const uint8_t glyph[36][5]={
 {126,17,17,17,126},{127,73,73,73,54},{62,65,65,65,34},{127,65,65,34,28},{127,73,73,73,65},{127,9,9,9,1},{62,65,73,73,122},{127,8,8,8,127},{0,65,127,65,0},{32,64,65,63,1},{127,8,20,34,65},{127,64,64,64,64},{127,2,12,2,127},{127,4,8,16,127},{62,65,65,65,62},{127,9,9,9,6},{62,65,81,33,94},{127,9,25,41,70},{70,73,73,73,49},{1,1,127,1,1},{63,64,64,64,63},{31,32,64,32,31},{63,64,56,64,63},{99,20,8,20,99},{7,8,112,8,7},{97,81,73,69,67},
@@ -266,38 +289,48 @@ static void quick_menu_draw(FB*b){
 }
 
 static void dashboard(FB*b){
- int w=b->w,h=b->h,left=w/18,top=h/13,cardw=w/7,cardh=h*7/16,gap=w/55,i;
+ int w=b->w,h=b->h,left=w/24,top=h/15,i;
+ int navx=w/4,navy=h/8,navw=w/2,navh=h/13;
+ int cardw=w/7,cardh=h*37/100,gap=w/55,extra=w/35;
+ int total=cardw*5+gap*4+extra,startx=(w-total)/2;
  const char*names[5]={"GAMES","LIBRARY","USERS","SETTINGS","STORE"};
  const char*subs[5]={"PLAY YOUR GAMES","GAMES AND APPS","CHOOSE PROFILE","PERSONALIZE","PLAYSTATION STORE"};
  background(b);
  label(b,left,top,"PS5 LAUNCHER",4,0x00FFFFFF);
  label(b,left+2,top+31,"FOR PS3",2,0x00AFC8F5);
  label(b,w-left-126,top+5,"PS3 SYSTEM",1,0x00B8C9E8);
- {
-  int navy=h/5,navh=h/12,navx=w/10,navw=w*4/5;
-  box(b,navx,navy,navw,navh,0x00101D3B);
-  box(b,navx,navy+navh-2,navw,1,0x00233E70);
-  for(i=0;i<5;i++){int nx=navx+i*(navw/5),nw=navw/5;
-   if(i==selected){box(b,nx+3,navy+3,nw-6,navh-6,0x00203F82);box(b,nx+3,navy+3,nw-6,3,0x0048A8FF);box(b,nx+3,navy+3,3,navh-6,0x0048A8FF);}
-   label(b,nx+nw/2-((int)strlen(names[i])*6),navy+navh/2-4,names[i],1,i==selected?0x00FFFFFF:0x009CB4D8);
-  }
- }
- label(b,left,h*33/100,"WHAT DO YOU WANT TO PLAY",2,0x00EAF4FF);
+ /* Floating rounded navigation strip */
+ round_box(b,navx,navy,navw,navh,navh/2,0x00101D3B);
  for(i=0;i<5;i++){
-  int x=left+i*(cardw+gap),y=h*39/100,active=(i==selected);
-  uint32_t panel=active?0x00152F68:0x000C1A36;
-  if(active){box(b,x-4,y-4,cardw+8,cardh+8,0x001A64C8);box(b,x-2,y-2,cardw+4,cardh+4,0x002B91FF);}
-  box(b,x+5,y+7,cardw,cardh,0x00020713);box(b,x,y,cardw,cardh,panel);
-  box(b,x,y,cardw,3,active?0x0074C7FF:0x002A568D);box(b,x,y+cardh-3,cardw,3,active?0x0046A8FF:0x001A355E);
-  box(b,x,y,3,cardh,active?0x0065C2FF:0x001A355E);box(b,x+cardw-3,y,3,cardh,active?0x0065C2FF:0x001A355E);
-  tile_art(b,x+cardw/2-cardh/3,y+cardh/9,cardh*2/3,i,active);
-  label(b,x+12,y+cardh*3/4,names[i],2,0x00FFFFFF);
-  label(b,x+12,y+cardh*3/4+23,subs[i],1,active?0x00BBD8FF:0x008FA9D0);
+  int nx=navx+i*(navw/5),nw=navw/5;
+  if(i==selected){
+   round_box(b,nx+3,navy+3,nw-6,navh-6,navh/2-3,0x00204E9B);
+   round_box(b,nx+3,navy+3,nw-6,3,2,0x0048A8FF);
+  }
+  label(b,nx+nw/2-((int)strlen(names[i])*6),navy+navh/2-4,names[i],1,i==selected?0x00FFFFFF:0x00B8C9E8);
  }
- box(b,left,h*91/100,w-left*2,1,0x00233E70);
- label(b,left+8,h*93/100,"D PAD  SELECT",1,0x00C2D3EE);
- label(b,left+190,h*93/100,"X  ENTER / OPEN",2,0x00FFFFFF);
- label(b,w-left-155,h*93/100,"O  BACK",2,0x00C2D3EE);
+ label(b,left,h*27/100,"WHAT DO YOU WANT TO PLAY",2,0x00EAF4FF);
+ for(i=0;i<5;i++){
+  int x=startx+i*(cardw+gap)+(i>selected?extra:0),y=h*32/100;
+  int cw=cardw+(i==selected?extra:0),active=(i==selected);
+  int rad=h/38;if(rad<12)rad=12;
+  if(active){
+   round_box(b,x-10,y-10,cw+20,cardh+20,rad+10,0x00104A9D);
+   round_box(b,x-5,y-5,cw+10,cardh+10,rad+5,0x003B9FFF);
+  }
+  round_box(b,x,y,cw,cardh,rad,active?0x00152F68:0x000C1A36);
+  round_box(b,x+2,y+2,cw-4,4,rad-2,active?0x0074C7FF:0x002A568D);
+  tile_art(b,x+cw/2-cardh/3,y+cardh/10,cardh*2/3,i,active);
+  label(b,x+18,y+cardh*3/4,names[i],2,0x00FFFFFF);
+  label(b,x+18,y+cardh*3/4+25,subs[i],1,active?0x00C9E8FF:0x009BB9E0);
+ }
+ /* Lower PlayStation-style control bar */
+ round_box(b,0,h*89/100,w,h*11/100,0,0x00030D27);
+ box(b,0,h*89/100,w,2,0x003A8FE8);
+ label(b,left,h*93/100,"D PAD  SELECT",2,0x00DCEBFF);
+ label(b,left+190,h*93/100,"X  ENTER",2,0x00DCEBFF);
+ label(b,left+360,h*93/100,"O  BACK",2,0x00DCEBFF);
+ label(b,w-left-180,h*93/100,"PS5 LAUNCHER",1,0x009CB4D8);
 }
 static void page(FB*b){
  int w=b->w,h=b->h,left=w/12,top=h/5,i;
