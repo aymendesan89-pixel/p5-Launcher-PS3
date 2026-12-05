@@ -93,9 +93,23 @@ static int present(int id){
  flip_pending=1;
  return 1;
 }
+static uint32_t blend_color(uint32_t dst,uint32_t src){
+ unsigned int a=(src>>24)&255u;
+ if(a==0u)return src;
+ if(a==255u)return src&0x00FFFFFFu;
+ {
+  unsigned int ia=255u-a;
+  unsigned int sr=(src>>16)&255u,sg=(src>>8)&255u,sb=src&255u;
+  unsigned int dr=(dst>>16)&255u,dg=(dst>>8)&255u,db=dst&255u;
+  unsigned int r=(sr*a+dr*ia+127u)/255u;
+  unsigned int g=(sg*a+dg*ia+127u)/255u;
+  unsigned int b=(sb*a+db*ia+127u)/255u;
+  return (r<<16)|(g<<8)|b;
+ }
+}
 static void box(FB*b,int x,int y,int w,int h,uint32_t c){
  int yy,xx;if(x<0){w+=x;x=0;}if(y<0){h+=y;y=0;}if(x+w>b->w)w=b->w-x;if(y+h>b->h)h=b->h-y;if(w<=0||h<=0)return;
- for(yy=y;yy<y+h;yy++){uint32_t*q=b->p+yy*(b->pitch/4)+x;for(xx=0;xx<w;xx++)q[xx]=c;}
+ for(yy=y;yy<y+h;yy++){uint32_t*q=b->p+yy*(b->pitch/4)+x;for(xx=0;xx<w;xx++)q[xx]=blend_color(q[xx],c);}
 }
 
 static void round_box(FB*b,int x,int y,int w,int h,int radius,uint32_t c){
@@ -111,7 +125,7 @@ static void round_box(FB*b,int x,int y,int w,int h,int radius,uint32_t c){
   if(dy>0){int q=radius*radius-dy*dy;if(q<0)q=0;inset=radius-(int)sqrtf((float)q);}
   for(xx=x+inset;xx<x+w-inset;xx++){
    int px=xx,py=y+yy;
-   if(px>=0&&px<b->w&&py>=0&&py<b->h)b->p[py*(b->pitch/4)+px]=c;
+   if(px>=0&&px<b->w&&py>=0&&py<b->h){uint32_t*q=&b->p[py*(b->pitch/4)+px];*q=blend_color(*q,c);}
   }
  }
 }
@@ -372,11 +386,15 @@ static void dashboard(FB*b){
     int y=card_y+(i==selected?-4*scale:0),rad=h*22/1080;
     if(rad<12*scale)rad=12*scale;
     if(i==selected){
-     round_box(b,x-5*scale,y-5*scale,cw+10*scale,ch+10*scale,rad+6*scale,0x803A9FFF);
-     box(b,x+rad,y-3*scale,cw-2*rad,3*scale,0x007CC4FF);
+     /* Soft blue halo, outer rim and top highlight around the focused vertical card. */
+     round_box(b,x-9*scale,y-9*scale,cw+18*scale,ch+18*scale,rad+10*scale,0x203A9FFF);
+     round_box(b,x-5*scale,y-5*scale,cw+10*scale,ch+10*scale,rad+7*scale,0x503A9FFF);
+     round_box(b,x-2*scale,y-2*scale,cw+4*scale,ch+4*scale,rad+4*scale,0x9048AFFF);
+    }else{
+     round_box(b,x+3*scale,y+5*scale,cw,ch,rad,0x50000000);
     }
     round_box(b,x,y,cw,ch,rad,i==selected?0xD00E57B8:0xB0102E63);
-    box(b,x+rad,y,cw-2*rad,1*scale,i==selected?0x007CC4FF:0x385A8FC0);
+    box(b,x+rad,y,cw-2*rad,2*scale,i==selected?0x007CC4FF:0x385A8FC0);
     tile_art(b,x+cw/2-cw*34/100,y+ch*20/100,cw*68/100,i,i==selected);
     label(b,x+cw/2-(int)strlen(names[i])*6*scale,y+ch*67/100,names[i],2*scale,0x00FFFFFF);
     label(b,x+cw/2-(int)strlen(subs[i])*3*scale,y+ch*77/100,subs[i],1*scale,0x00D6E9FF);
