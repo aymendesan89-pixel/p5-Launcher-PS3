@@ -1,0 +1,73 @@
+name: RSXKit integration probe
+
+on:
+  push:
+    branches: [ rsxkit-integration-test ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-rsxkit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout launcher test branch
+        uses: actions/checkout@v4
+
+      - name: Install host dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends curl ca-certificates make git
+
+      - name: Download PS3 toolchain
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 \
+            "https://github.com/ps3dev/ps3toolchain/releases/download/2026-06-09/ps3dev-92534e60-ubuntu-latest.tar.gz" \
+            --output "$RUNNER_TEMP/ps3dev.tar.gz"
+          mkdir -p "$GITHUB_WORKSPACE/toolchain"
+          tar -xzf "$RUNNER_TEMP/ps3dev.tar.gz" -C "$GITHUB_WORKSPACE/toolchain"
+          test -d "$GITHUB_WORKSPACE/toolchain/ps3dev"
+
+      - name: Build PSL1GHT SDK
+        env:
+          PS3DEV: ${{ github.workspace }}/toolchain/ps3dev
+          PSL1GHT: ${{ github.workspace }}/toolchain/psl1ght-sdk
+        run: |
+          set -euo pipefail
+          export PATH="$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin:$PATH"
+          git clone https://github.com/ps3dev/PSL1GHT.git "$GITHUB_WORKSPACE/PSL1GHT"
+          git -C "$GITHUB_WORKSPACE/PSL1GHT" checkout dd4e8c9be744e3273d665c393fa6d97a87402e2e
+          cd "$GITHUB_WORKSPACE/PSL1GHT"
+          make install-ctrl
+          make -j2
+          make install
+
+      - name: Fetch and build rsxkit
+        env:
+          PS3DEV: ${{ github.workspace }}/toolchain/ps3dev
+          PSL1GHT: ${{ github.workspace }}/toolchain/psl1ght-sdk
+        run: |
+          set -euo pipefail
+          export PATH="$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin:$PATH"
+          git clone --depth 1 https://github.com/ricowp81/rsxkit.git "$GITHUB_WORKSPACE/rsxkit"
+          echo "=== Tool availability ==="
+          command -v ppu-gcc
+          command -v ppu-ar
+          if command -v cgcomp >/dev/null 2>&1; then
+            command -v cgcomp
+          else
+            echo "cgcomp is missing from the current PS3 toolchain PATH"
+            find "$PS3DEV" "$PSL1GHT" -type f -name 'cgcomp*' -print 2>/dev/null || true
+            exit 23
+          fi
+          make -C "$GITHUB_WORKSPACE/rsxkit" V=1
+          test -s "$GITHUB_WORKSPACE/rsxkit/build/librsxkit.a"
+
+      - name: Upload rsxkit library
+        uses: actions/upload-artifact@v4
+        with:
+          name: rsxkit-integration-probe
+          path: rsxkit/build/librsxkit.a
+          if-no-files-found: error
