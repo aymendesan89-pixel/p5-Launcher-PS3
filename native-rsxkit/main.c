@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #include <io/pad.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -95,6 +96,77 @@ static void draw_header(void)
     rsxkit_ui_rect(58, 105, 1164, 1.5f, 0x345477AAu);
 }
 
+
+#define ICON_W 96
+#define ICON_H 96
+static uint8_t icon_pixels[5][ICON_W * ICON_H * 4];
+static void icon_px(int n, int x, int y, uint8_t a)
+{
+    int k;
+    if (x < 0 || x >= ICON_W || y < 0 || y >= ICON_H) return;
+    k = (y * ICON_W + x) * 4;
+    icon_pixels[n][k] = 224; icon_pixels[n][k+1] = 246;
+    icon_pixels[n][k+2] = 255; icon_pixels[n][k+3] = a;
+}
+static void icon_disc(int n, int cx, int cy, int r)
+{
+    int x,y;
+    for (y=-r; y<=r; ++y) for (x=-r; x<=r; ++x)
+        if (x*x+y*y <= r*r) icon_px(n,cx+x,cy+y,255);
+}
+static void icon_ring(int n, int cx, int cy, int r, int thick)
+{
+    int x,y,lo=(r-thick)*(r-thick),hi=r*r;
+    for(y=-r;y<=r;++y) for(x=-r;x<=r;++x) {
+        int d=x*x+y*y; if(d>=lo && d<=hi) icon_px(n,cx+x,cy+y,255);
+    }
+}
+static void icon_line(int n,int x0,int y0,int x1,int y1,int thick)
+{
+    int dx=abs(x1-x0), sx=x0<x1?1:-1, dy=-abs(y1-y0), sy=y0<y1?1:-1;
+    int err=dx+dy,e2,x,y;
+    for(;;) {
+        for(y=-thick;y<=thick;++y) for(x=-thick;x<=thick;++x)
+            if(x*x+y*y<=thick*thick+1) icon_px(n,x0+x,y0+y,255);
+        if(x0==x1 && y0==y1) break;
+        e2=2*err; if(e2>=dy){err+=dy;x0+=sx;} if(e2<=dx){err+=dx;y0+=sy;}
+    }
+}
+static void build_icons(void)
+{
+    int i;
+    memset(icon_pixels,0,sizeof(icon_pixels));
+    /* USERS: two profile heads and shoulders */
+    icon_disc(0,35,29,12); icon_disc(0,66,34,10);
+    icon_ring(0,35,76,27,7); icon_ring(0,66,77,23,6);
+    /* GAMES: controller body, D-pad and action buttons */
+    icon_ring(1,48,51,34,7);
+    icon_line(1,23,49,43,49,5); icon_line(1,33,39,33,59,5);
+    icon_disc(1,65,43,5); icon_disc(1,77,55,5);
+    /* LIBRARY: three upright books */
+    icon_line(2,20,22,20,75,5); icon_line(2,43,17,43,75,5);
+    icon_line(2,66,24,66,75,5); icon_line(2,17,77,78,77,5);
+    icon_line(2,20,22,40,17,5); icon_line(2,43,17,63,24,5);
+    /* SETTINGS: gear-like ring with eight spokes */
+    icon_ring(3,48,48,25,8); icon_ring(3,48,48,9,5);
+    icon_line(3,48,7,48,20,5); icon_line(3,48,76,48,89,5);
+    icon_line(3,7,48,20,48,5); icon_line(3,76,48,89,48,5);
+    icon_line(3,19,19,28,28,5); icon_line(3,68,68,77,77,5);
+    icon_line(3,19,77,28,68,5); icon_line(3,68,28,77,19,5);
+    /* POWER: open-circle impression and power stem */
+    icon_ring(4,48,51,31,7);
+    for(i=0;i<18;++i) {
+        int a=i*5;
+        /* leave a gap at the top for the vertical power stem */
+        (void)a;
+    }
+    icon_line(4,48,7,48,48,6);
+}
+static void draw_icon(int n, float x, float y, float size)
+{
+    rsxkit_ui_image(n,x,y,size,size,0xFFFFFFFFu);
+}
+
 static void draw_card(int index, float x, float y, float w, float h, int active)
 {
     static const char *names[5] = {"USERS", "GAMES", "LIBRARY", "SETTINGS", "POWER"};
@@ -102,7 +174,6 @@ static void draw_card(int index, float x, float y, float w, float h, int active)
         "CHOOSE PROFILE", "PLAY YOUR GAMES", "ALL CONTENT",
         "SYSTEM OPTIONS", "EXIT TO XMB"
     };
-    static const char *glyphs[5] = {"U", "G", "L", "S", "P"};
     uint32_t base = active ? 0x155BA8F0u : 0x102B568Fu;
     if (active) {
         rsxkit_ui_rect(x - 8, y - 8, w + 16, h + 16, 0x244CA8FFu);
@@ -113,10 +184,16 @@ static void draw_card(int index, float x, float y, float w, float h, int active)
         active ? 0x0E2D63FFu : 0x0A1B39D8u,
         base, active ? 0x0B2A5BFFu : 0x0A1A36E8u);
     rsxkit_ui_rect(x, y, w, 2.5f, active ? 0x70C9FFFFu : 0x477DBBFFu);
-    rsxkit_ui_rect(x + w * 0.28f, y + 46, w * 0.44f, w * 0.44f,
-                   active ? 0x286DBDFFu : 0x1A4D89FFu);
-    rsxkit_ui_text(x + w * 0.44f, y + 58, glyphs[index],
-                   active ? 4.1f : 3.5f, 0xFFFFFFFFu, 0);
+    /* soft neon layers behind a real procedural icon texture */
+    rsxkit_ui_rect(x + w * 0.25f - 7, y + 38, w * 0.50f + 14, w * 0.50f + 14,
+                   active ? 0x164FB8B0u : 0x102C6590u);
+    rsxkit_ui_gradient(x + w * 0.25f, y + 45, w * 0.50f, w * 0.50f,
+                   active ? 0x287ACBFFu : 0x1A4B83FFu,
+                   active ? 0x153E7FFFu : 0x102B50FFu,
+                   active ? 0x102B5FFFu : 0x0B1E3AFFu,
+                   active ? 0x1B5798FFu : 0x102B50FFu);
+    draw_icon(index, x + (w - (active ? 88.0f : 76.0f)) * 0.5f,
+              y + 48.0f, active ? 88.0f : 76.0f);
     rsxkit_ui_text(x + 16, y + h - 58, names[index],
                    active ? 1.65f : 1.45f, 0xFFFFFFFFu, 0);
     rsxkit_ui_text(x + 16, y + h - 31, subs[index],
@@ -191,6 +268,9 @@ int main(void)
         ioPadEnd();
         return 2;
     }
+    build_icons();
+    for (int icon_id = 0; icon_id < 5; ++icon_id)
+        rsxkit_ui_image_set(icon_id, icon_pixels[icon_id], ICON_W, ICON_H);
     while (running) {
         uint32_t pressed = 0;
         sysUtilCheckCallback();
