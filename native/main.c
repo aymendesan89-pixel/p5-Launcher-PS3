@@ -169,65 +169,96 @@ static void filled_circle(FB*b,int cx,int cy,int r,uint32_t color){
  int yy,dx;
  for(yy=-r;yy<=r;yy++){dx=(int)sqrtf((float)(r*r-yy*yy));box(b,cx-dx,cy+yy,dx*2+1,1,color);}
 }
-static void tile_art(FB*b,int x,int y,int size,int kind,int active){
- uint32_t fg=active?0x00F4FAFF:0x00DCEBFF, bg=active?0x00152F68:0x000C1A36;
- int cx=x+size/2,cy=y+size/2,t=size/15;
- if(t<3)t=3;
- if(kind==0){
-  draw_line(b,cx-size/3,cy-size/10,cx-size/4,cy-size/3,t*3,fg);
-  draw_line(b,cx-size/4,cy-size/3,cx+size/4,cy-size/3,t*3,fg);
-  draw_line(b,cx+size/4,cy-size/3,cx+size/3,cy-size/10,t*3,fg);
-  draw_line(b,cx-size/3,cy-size/10,cx-size*2/5,cy+size/3,t*3,fg);
-  draw_line(b,cx-size*2/5,cy+size/3,cx-size/4,cy+size/4,t*3,fg);
-  draw_line(b,cx-size/4,cy+size/4,cx-size/6,cy+size/8,t*3,fg);
-  draw_line(b,cx+size/3,cy-size/10,cx+size*2/5,cy+size/3,t*3,fg);
-  draw_line(b,cx+size*2/5,cy+size/3,cx+size/4,cy+size/4,t*3,fg);
-  draw_line(b,cx+size/4,cy+size/4,cx+size/6,cy+size/8,t*3,fg);
-  box(b,cx-size/4,cy-size/12,t/2,size/3,fg);
-  box(b,cx-size/4-t/3,cy,t,size/2,fg);
-  filled_circle(b,cx+size/5,cy-size/12,t,fg);
-  filled_circle(b,cx+size/3,cy+size/12,t,fg);
-  filled_circle(b,cx+size/5,cy+size/5,t,fg);
-  filled_circle(b,cx+size/12,cy+size/12,t,fg);
- }else if(kind==1){
-  round_box(b,cx-size/3,cy-size/3,size*2/3,size*2/3,size/18,fg);
-  round_box(b,cx-size/3+t,cy-size/3+t,size*2/3-2*t,size*2/3-2*t,size/22,bg);
-  for(int k=-1;k<=1;k++){
-   box(b,cx-size/4,cy+k*size/5,t*2,t*2,fg);
-   box(b,cx+size/4-t,cy+k*size/5,t*2,t*2,fg);
-  }
-  draw_line(b,cx-size/12,cy-size/6,cx+size/6,cy,t,fg);
-  draw_line(b,cx+size/6,cy,cx-size/12,cy+size/6,t,fg);
-  draw_line(b,cx-size/12,cy+size/6,cx-size/12,cy-size/6,t,fg);
- }else if(kind==2){
-  filled_circle(b,cx-size/8,cy-size/5,size/9,fg);
-  filled_circle(b,cx+size/5,cy-size/4,size/10,fg);
-  round_box(b,cx-size/3,cy+size/10,size/2,size/3,size/7,fg);
-  round_box(b,cx+size/12,cy+size/12,size/3,size/4,size/7,fg);
-  box(b,cx-size/3+size/10,cy+size/10,size/2-size/5,size/7,bg);
-  box(b,cx+size/12+size/10,cy+size/12,size/3-size/5,size/7,bg);
- }else if(kind==3){
-  filled_circle(b,cx,cy,size/4,fg);
-  filled_circle(b,cx,cy,size/8,bg);
-  box(b,cx-t,cy-size/3,t*2,size/6,fg);
-  box(b,cx-t,cy+size/6,t*2,size/6,fg);
-  box(b,cx-size/3,cy-t,size/6,t*2,fg);
-  box(b,cx+size/6,cy-t,size/6,t*2,fg);
-  draw_line(b,cx-size/4,cy-size/4,cx-size/3,cy-size/3,t*2,fg);
-  draw_line(b,cx+size/4,cy-size/4,cx+size/3,cy-size/3,t*2,fg);
-  draw_line(b,cx-size/4,cy+size/4,cx-size/3,cy+size/3,t*2,fg);
-  draw_line(b,cx+size/4,cy+size/4,cx+size/3,cy+size/3,t*2,fg);
- }else{
-  draw_line(b,cx-size/7,cy-size/3,cx-size/7,cy+size/3,t*2,fg);
-  draw_line(b,cx-size/7,cy-size/3,cx+size/6,cy-size/4,t*2,fg);
-  draw_line(b,cx+size/6,cy-size/4,cx+size/6,cy+size/20,t*2,fg);
-  draw_line(b,cx+size/6,cy+size/20,cx-size/7,cy+size/8,t*2,fg);
-  draw_line(b,cx-size/3,cy+size/4,cx+size/12,cy+size/8,t,fg);
-  draw_line(b,cx+size/12,cy+size/8,cx+size/3,cy+size/5,t,fg);
-  draw_line(b,cx+size/3,cy+size/5,cx+size/5,cy+size/3,t,fg);
+static void circle_outline(FB*b,int cx,int cy,int r,int thick,uint32_t color){
+ int x,y;
+ for(y=-r;y<=r;y++)for(x=-r;x<=r;x++){
+  int d=x*x+y*y,outer=r*r,inner=(r-thick)*(r-thick);
+  if(d<=outer&&d>=inner)box(b,cx+x,cy+y,1,1,color);
  }
 }
-
+static void filled_triangle(FB*b,int x1,int y1,int x2,int y2,int x3,int y3,uint32_t color){
+ int minx=x1,miny=y1,maxx=x1,maxy=y1,x,y;
+ int area=(x2-x1)*(y3-y1)-(y2-y1)*(x3-x1);
+ if(x2<minx)minx=x2;if(x3<minx)minx=x3;
+ if(y2<miny)miny=y2;if(y3<miny)miny=y3;
+ if(x2>maxx)maxx=x2;if(x3>maxx)maxx=x3;
+ if(y2>maxy)maxy=y2;if(y3>maxy)maxy=y3;
+ if(!area)return;
+ for(y=miny;y<=maxy;y++)for(x=minx;x<=maxx;x++){
+  int a=(x2-x1)*(y-y1)-(y2-y1)*(x-x1);
+  int c=(x3-x2)*(y-y2)-(y3-y2)*(x-x2);
+  int d=(x1-x3)*(y-y3)-(y1-y3)*(x-x3);
+  if((area>0&&a>=0&&c>=0&&d>=0)||(area<0&&a<=0&&c<=0&&d<=0))box(b,x,y,1,1,color);
+ }
+}
+static void tile_art(FB*b,int x,int y,int size,int kind,int active){
+ uint32_t fg=active?0x00FFFFFF:0x00E7F1FF;
+ int cx=x+size/2,cy=y+size/2,t=size/30;
+ int r=size/3;
+ if(t<3)t=3;
+ if(kind==0){
+  /* DualShock-style gamepad silhouette, plus D-pad and face buttons. */
+  draw_line(b,cx-r,cy,cx-r*3/4,cy-r/2,t*4,fg);
+  draw_line(b,cx-r*3/4,cy-r/2,cx+r*3/4,cy-r/2,t*4,fg);
+  draw_line(b,cx+r*3/4,cy-r/2,cx+r,cy,t*4,fg);
+  draw_line(b,cx-r,cy,cx-r*5/4,cy+r/2,t*4,fg);
+  draw_line(b,cx-r*5/4,cy+r/2,cx-r*4/5,cy+r/3,t*4,fg);
+  draw_line(b,cx-r*4/5,cy+r/3,cx-r/2,cy,t*4,fg);
+  draw_line(b,cx+r,cy,cx+r*5/4,cy+r/2,t*4,fg);
+  draw_line(b,cx+r*5/4,cy+r/2,cx+r*4/5,cy+r/3,t*4,fg);
+  draw_line(b,cx+r*4/5,cy+r/3,cx+r/2,cy,t*4,fg);
+  box(b,cx-r/2,cy-r/5,t*2,t*7,fg);box(b,cx-r/2-t*2,cy+t,t*6,t*2,fg);
+  filled_circle(b,cx+r/2,cy-r/7,t*2,fg);
+  filled_circle(b,cx+r*3/4,cy+t,t*2,fg);
+  filled_circle(b,cx+r/2,cy+r/7,t*2,fg);
+  filled_circle(b,cx+r/4,cy+t,t*2,fg);
+ }else if(kind==1){
+  /* Film strip with a clear play symbol, not a grid of squares. */
+  int lx=cx-r*3/4,rx=cx+r*3/4,ty=cy-r*2/3,by=cy+r*2/3,k;
+  draw_line(b,lx,ty,rx,ty,t*2,fg);draw_line(b,rx,ty,rx,by,t*2,fg);
+  draw_line(b,rx,by,lx,by,t*2,fg);draw_line(b,lx,by,lx,ty,t*2,fg);
+  for(k=0;k<4;k++){
+   int yy=ty+size*(k+1)/6;
+   box(b,lx+t*2,yy-t,t*3,t*2,fg);
+   box(b,rx-t*5,yy-t,t*3,t*2,fg);
+  }
+  filled_triangle(b,cx-r/4,cy-r/3,cx+r/3,cy,cx-r/4,cy+r/3,fg);
+ }else if(kind==2){
+  /* Two people: round heads and broad shoulder silhouettes. */
+  filled_circle(b,cx-r/3,cy-r/3,r/5,fg);
+  filled_circle(b,cx+r/3,cy-r/3,r/5,fg);
+  draw_line(b,cx-r*2/3,cy+r/3,cx-r/2,cy-r/12,t*5,fg);
+  draw_line(b,cx-r/2,cy-r/12,cx-r/6,cy-r/12,t*5,fg);
+  draw_line(b,cx-r/6,cy-r/12,cx,cy+r/3,t*5,fg);
+  draw_line(b,cx,cy+r/3,cx+r/6,cy-r/12,t*5,fg);
+  draw_line(b,cx+r/6,cy-r/12,cx+r/2,cy-r/12,t*5,fg);
+  draw_line(b,cx+r/2,cy-r/12,cx+r*2/3,cy+r/3,t*5,fg);
+  draw_line(b,cx-r*2/3,cy+r/3,cx+r*2/3,cy+r/3,t*5,fg);
+ }else if(kind==3){
+  /* Gear: eight teeth, circular body and open center. */
+  circle_outline(b,cx,cy,r/2,t*3,fg);
+  filled_circle(b,cx,cy,r/5,fg);
+  filled_circle(b,cx,cy,r/10,0x00152F68);
+  for(int k=0;k<8;k++){
+   int dx=0,dy=0;
+   if(k==0)dy=-1;else if(k==1){dx=1;dy=-1;}else if(k==2)dx=1;
+   else if(k==3){dx=1;dy=1;}else if(k==4)dy=1;
+   else if(k==5){dx=-1;dy=1;}else if(k==6)dx=-1;else{dx=-1;dy=-1;}
+   if(dx==0)box(b,cx-t,cy+dy*r*3/4,t*2,r/5,fg);
+   else if(dy==0)box(b,cx+dx*r*3/4,cy-t,r/5,t*2,fg);
+   else draw_line(b,cx+dx*r/2,cy+dy*r/2,cx+dx*r*3/4,cy+dy*r*3/4,t*2,fg);
+  }
+ }else{
+  /* Stylized PlayStation P/S mark drawn as strokes, no tile-like blocks. */
+  draw_line(b,cx-r/3,cy-r*3/4,cx-r/3,cy+r*3/4,t*3,fg);
+  draw_line(b,cx-r/3,cy-r*3/4,cx+r/4,cy-r/2,t*3,fg);
+  draw_line(b,cx+r/4,cy-r/2,cx+r/4,cy+r/12,t*3,fg);
+  draw_line(b,cx+r/4,cy+r/12,cx-r/3,cy+r/4,t*3,fg);
+  draw_line(b,cx-r/3,cy+r/2,cx+r/3,cy+r/3,t*3,fg);
+  draw_line(b,cx+r/3,cy+r/3,cx+r/2,cy+r/2,t*3,fg);
+  draw_line(b,cx+r/2,cy+r/2,cx+r/4,cy+r*2/3,t*3,fg);
+ }
+}
 /* Audio intentionally disabled: silent launcher, no startup music or button tones. */
 static int audio_init(void){return 0;}
 static void play_nav_tone(int confirm){(void)confirm;}
