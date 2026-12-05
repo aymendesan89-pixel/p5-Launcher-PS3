@@ -109,33 +109,49 @@ static int extract_translated_text(const char *json, char *out, size_t cap)
 
     while (*p && *p != '"') {
         unsigned long cp;
-        if (*p == '\\') {
-            p++;
-            if (!*p) return 0;
-            switch (*p++) {
-                case '"': cp = '"'; break;
-                case '\\': cp = '\\'; break;
-                case '/': cp = '/'; break;
-                case 'b': cp = 8; break;
-                case 'f': cp = 12; break;
-                case 'n': cp = 10; break;
-                case 'r': cp = 13; break;
-                case 't': cp = 9; break;
-                case 'u':
-                    if (!hex4(p, &cp)) return 0;
-                    p += 4;
-                    if (cp >= 0xd800 && cp <= 0xdbff && p[0] == '\\' && p[1] == 'u') {
-                        unsigned long low;
-                        if (hex4(p + 2, &low) && low >= 0xdc00 && low <= 0xdfff) {
-                            cp = 0x10000 + ((cp - 0xd800) << 10) + (low - 0xdc00);
-                            p += 6;
-                        }
-                    }
-                    break;
-                default: return 0;
-            }
-        } else {
+        if ((unsigned char)*p >= 0x80) {
+            unsigned char lead = (unsigned char)*p;
+            size_t n = (lead >= 0xC2 && lead <= 0xDF) ? 2 :
+                       (lead >= 0xE0 && lead <= 0xEF) ? 3 :
+                       (lead >= 0xF0 && lead <= 0xF4) ? 4 : 0;
+            size_t k;
+            if (!n || used + n >= cap) return 0;
+            for (k = 1; k < n; k++)
+                if (((unsigned char)p[k] & 0xC0) != 0x80) return 0;
+            memcpy(out + used, p, n);
+            used += n;
+            p += n;
+            out[used] = '\0';
+            continue;
+        }
+        if (*p != '\\') {
             cp = (unsigned char)*p++;
+            if (!append_utf8(out, cap, &used, cp)) return 0;
+            continue;
+        }
+        p++;
+        if (!*p) return 0;
+        switch (*p++) {
+            case '"': cp = '"'; break;
+            case '\\': cp = '\\'; break;
+            case '/': cp = '/'; break;
+            case 'b': cp = 8; break;
+            case 'f': cp = 12; break;
+            case 'n': cp = 10; break;
+            case 'r': cp = 13; break;
+            case 't': cp = 9; break;
+            case 'u':
+                if (!hex4(p, &cp)) return 0;
+                p += 4;
+                if (cp >= 0xd800 && cp <= 0xdbff && p[0] == '\\' && p[1] == 'u') {
+                    unsigned long low;
+                    if (hex4(p + 2, &low) && low >= 0xdc00 && low <= 0xdfff) {
+                        cp = 0x10000 + ((cp - 0xd800) << 10) + (low - 0xdc00);
+                        p += 6;
+                    }
+                }
+                break;
+            default: return 0;
         }
         if (!append_utf8(out, cap, &used, cp)) return 0;
     }
