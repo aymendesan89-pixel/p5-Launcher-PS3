@@ -10,6 +10,8 @@
 #include <io/pad.h>
 #include <rsx/gcm_sys.h>
 #include <rsx/rsx.h>
+#include <audio/audio.h>
+#include <math.h>
 
 #define CB_SIZE 0x100000
 
@@ -24,6 +26,14 @@ static volatile int running=1;
 static int selected=0, screen=0, page_selected=0;
 static uint32_t pitch;
 static int flip_pending=0;
+static int quick_menu=0, quick_selected=0, music_enabled=1;
+static int audio_ready=0;
+static u32 audio_port=0, audio_write_block=1;
+static audioPortConfig audio_cfg;
+static float music_phase=0.0f, sfx_phase=0.0f;
+static int sfx_samples=0;
+static float sfx_frequency=1100.0f;
+static unsigned int music_sample=0;
 
 static void callback(uint64_t s,uint64_t p,void*u){(void)p;(void)u;if(s==SYSUTIL_EXIT_GAME)running=0;}
 /* Never park the RSX on gcmSetWaitFlip: poll on the PPU with a hard timeout. */
@@ -161,6 +171,72 @@ static void tile_art(FB*b,int x,int y,int size,int kind,int active){
   box(b,mid-size/3,top-2,size*2/3,4,0x00070B18);
  }
 }
+
+/* Optional original ambient audio and short navigation tones. */
+static int audio_init(void){
+ audioPortParam p;
+ if(audioInit()!=0)return 0;
+ memset(&p,0,sizeof(p));
+ p.numChannels=AUDIO_PORT_2CH; p.numBlocks=AUDIO_BLOCK_8;
+ p.attrib=0; p.level=0.45f;
+ if(audioPortOpen(&p,&audio_port)!=0){audioQuit();return 0;}
+ if(audioGetPortConfig(audio_port,&audio_cfg)!=0){audioPortClose(audio_port);audioQuit();return 0;}
+ audio_write_block=1;
+ if(audioPortStart(audio_port)!=0){audioPortClose(audio_port);audioQuit();return 0;}
+ audio_ready=1; return 1;
+}
+static void play_nav_tone(int confirm){
+ sfx_frequency=confirm?880.0f:660.0f; sfx_phase=0.0f;
+ sfx_samples=confirm?3000:1500;
+}
+static void audio_pump(void){
+ int guard=0;
+ if(!audio_ready || audioGetPortConfig(audio_port,&audio_cfg)!=0)return;
+ while(audio_write_block!=audio_cfg.readIndex && guard++<7){
+  float *out=(float*)(uintptr_t)audio_cfg.audioDataStart+(audio_write_block*2*AUDIO_BLOCK_SAMPLES);
+  int i;
+  for(i=0;i<AUDIO_BLOCK_SAMPLES;i++){
+   float sample=0.0f;
+   if(music_enabled){
+    static const float notes[4]={110.00f,130.81f,146.83f,98.00f};
+    unsigned int section=(music_sample/144000u)%4u;
+    float t=(float)music_sample/48000.0f, freq=notes[section];
+    sample=0.025f*sinf(music_phase)+0.012f*sinf(music_phase*1.5f)+
+      0.008f*sinf(6.2831853f*(freq*2.0f)*t);
+    music_phase+=6.2831853f*freq/48000.0f;
+    if(music_phase>6.2831853f)music_phase-=6.2831853f;
+   }
+   if(sfx_samples>0){
+    sample+=0.08f*((float)sfx_samples/3000.0f)*sinf(sfx_phase);
+    sfx_phase+=6.2831853f*sfx_frequency/48000.0f;
+    if(sfx_phase>6.2831853f)sfx_phase-=6.2831853f;
+    sfx_samples--;
+   }
+   if(sample>0.15f)sample=0.15f;
+   if(sample< -0.15f)sample=-0.15f;
+   out[i*2]=sample; out[i*2+1]=sample; music_sample++;
+  }
+  audio_write_block=(audio_write_block+1)%AUDIO_BLOCK_8;
+  if(audioGetPortConfig(audio_port,&audio_cfg)!=0)break;
+ }
+}
+static void audio_shutdown(void){
+ if(!audio_ready)return;
+ audioPortStop(audio_port); audioPortClose(audio_port); audioQuit(); audio_ready=0;
+}
+static void quick_menu_draw(FB*b){
+ int x=b->w*36/100,y=b->h*35/100,w=b->w*28/100,h=b->h*30/100;
+ box(b,x,y,w,h,0x00101D3B); box(b,x,y,w,4,0x0048A8FF);
+ box(b,x,y+h-3,w,3,0x002C6BC0);
+ label(b,x+24,y+22,"QUICK MENU",2,0x00FFFFFF);
+ box(b,x+18,y+58,w-36,1,0x003A5A8A);
+ box(b,x+14,y+72,w-28,42,quick_selected==0?0x00264D91:0x00131E35);
+ label(b,x+28,y+86,music_enabled?"MUSIC ON":"MUSIC OFF",2,0x00EAF4FF);
+ box(b,x+14,y+124,w-28,42,quick_selected==1?0x00264D91:0x00131E35);
+ label(b,x+28,y+138,"RESUME",2,0x00EAF4FF);
+ label(b,x+22,y+h-22,"UP DOWN  CROSS SELECT",1,0x009CB4D8);
+}
+
 static void dashboard(FB*b){
  int w=b->w,h=b->h,left=w/18,top=h/13,cardw=w/5,cardh=h*7/16,gap=w/45,i;
  const char*names[4]={"GAMES","LIBRARY","USERS","SETTINGS"};
@@ -223,6 +299,7 @@ int main(int argc,char**argv){
  /* Controller initialization is optional: never quit to XMB just because
     the pad service is unavailable. The dashboard must still be displayed. */
  pad_ready=(ioPadInit(7)==0);
+ audio_init();
  dashboard(&fb[NBUF-1]);
  if(!present(NBUF-1)){rsx_healthy=0;running=0;}
  while(running){
@@ -238,36 +315,53 @@ int main(int argc,char**argv){
     if(d.BTN_CIRCLE)buttons|=8u;
     if(d.BTN_LEFT)buttons|=16u;
     if(d.BTN_RIGHT)buttons|=32u;
+    if(d.BTN_START)buttons|=64u;
+    if(d.BTN_SELECT)buttons|=128u;
     /* D-pad repeats while held: immediate move, then 300 ms delay and 100 ms repeat at 60 Hz. */
     pressed=(buttons&12u)&~previous;
     if(buttons&1u){up_hold++;if(up_hold==1u||(up_hold>=18u&&((up_hold-18u)%6u)==0u))pressed|=1u;}else up_hold=0;
     if(buttons&2u){down_hold++;if(down_hold==1u||(down_hold>=18u&&((down_hold-18u)%6u)==0u))pressed|=2u;}else down_hold=0;
     if(buttons&16u){left_hold++;if(left_hold==1u||(left_hold>=18u&&((left_hold-18u)%6u)==0u))pressed|=16u;}else left_hold=0;
     if(buttons&32u){right_hold++;if(right_hold==1u||(right_hold>=18u&&((right_hold-18u)%6u)==0u))pressed|=32u;}else right_hold=0;
-    previous=buttons;
-    if(screen==0){
-     if(pressed&1u)selected=(selected+3)%4;
-     if(pressed&2u)selected=(selected+1)%4;
-     if(pressed&16u)selected=(selected+3)%4;
-     if(pressed&32u)selected=(selected+1)%4;
-     if(pressed&4u){screen=selected+1;page_selected=0;}
+    {
+     int shortcut=((buttons&192u)==192u && (previous&192u)!=192u);
+     previous=buttons;
+     if(shortcut){quick_menu=!quick_menu;quick_selected=0;play_nav_tone(1);}
+    }
+    if(quick_menu){
+     if(pressed&1u){quick_selected=(quick_selected+1)%2;play_nav_tone(0);}
+     if(pressed&2u){quick_selected=(quick_selected+1)%2;play_nav_tone(0);}
+     if(pressed&4u){
+      if(quick_selected==0)music_enabled=!music_enabled;
+      else quick_menu=0;
+      play_nav_tone(1);
+     }
+     if(pressed&8u){quick_menu=0;play_nav_tone(0);}
+    }else if(screen==0){
+     if(pressed&1u){selected=(selected+3)%4;play_nav_tone(0);}
+     if(pressed&2u){selected=(selected+1)%4;play_nav_tone(0);}
+     if(pressed&16u){selected=(selected+3)%4;play_nav_tone(0);}
+     if(pressed&32u){selected=(selected+1)%4;play_nav_tone(0);}
+     if(pressed&4u){screen=selected+1;page_selected=0;play_nav_tone(1);}
     }else{
-     if(pressed&1u)page_selected=(page_selected+2)%3;
-     if(pressed&2u)page_selected=(page_selected+1)%3;
-     if(pressed&8u){screen=0;page_selected=0;}
+     if(pressed&1u){page_selected=(page_selected+2)%3;play_nav_tone(0);}
+     if(pressed&2u){page_selected=(page_selected+1)%3;play_nav_tone(0);}
+     if(pressed&8u){screen=0;page_selected=0;play_nav_tone(0);}
      if((pressed&4u)&&screen==3&&page_selected==2){screen=0;page_selected=0;}
      if((pressed&4u)&&page_selected==2&&screen!=3){screen=0;page_selected=0;}
     }
    }
   }
   if(screen==0)dashboard(&fb[cur]);else page(&fb[cur]);
+  if(quick_menu)quick_menu_draw(&fb[cur]);
+  audio_pump();
   if(!present(fb[cur].id)){rsx_healthy=0;break;}
   cur=(cur+1)%NBUF;
   /* VSYNC is the frame clock; do not add a second 16 ms sleep here,
      which would unnecessarily reduce the dashboard refresh rate. */
   sysUtilCheckCallback();
  }
- sysUtilUnregisterCallback(SYSUTIL_EVENT_SLOT0);if(pad_ready)ioPadEnd();
+ sysUtilUnregisterCallback(SYSUTIL_EVENT_SLOT0);audio_shutdown();if(pad_ready)ioPadEnd();
  if(rsx_healthy && wait_flip()){
   rsxFinish(ctx,1);ctx=NULL;
   for(i=0;i<NBUF;i++)if(fb[i].p){rsxFree(fb[i].p);fb[i].p=NULL;}
