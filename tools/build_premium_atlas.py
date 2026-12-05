@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-svg = r'''<svg xmlns="http://www.w3.org/2000/svg" width="320" height="448" viewBox="0 0 320 448">
+svg = r'''<svg xmlns="http://www.w3.org/2000/svg" width="320" height="512" viewBox="0 0 320 512">
 <g fill="none" stroke="#EAF6FF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
   <!-- gamepad -->
   <path d="M20 17 Q9 17 7 31 L2 53 Q0 67 13 67 Q20 67 28 56 L36 47 H60 L68 56 Q76 67 84 67 Q97 67 94 53 L89 31 Q87 17 76 17 Z"/>
@@ -25,6 +25,7 @@ svg = r'''<svg xmlns="http://www.w3.org/2000/svg" width="320" height="448" viewB
   <text x="160" y="350" font-size="31">اضغط X للمتابعة</text>
   <text x="160" y="397" font-size="24">استخدم الأسهم للتنقل</text>
   <text x="160" y="435" font-size="23">X اختيار   -   O رجوع</text>
+  <text x="160" y="490" font-size="30">هذه ترجمة تجريبية</text>
 </g>
 </svg>'''
 with tempfile.TemporaryDirectory() as tmp:
@@ -35,12 +36,12 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(["rsvg-convert", "-o", str(png_path), str(svg_path)], check=True)
     subprocess.run(["convert", str(png_path), "-depth", "8", "RGBA:" + str(raw_path)], check=True)
     data = raw_path.read_bytes()
-    if len(data) != 320 * 448 * 4:
+    if len(data) != 320 * 512 * 4:
         raise SystemExit(f"unexpected atlas size: {len(data)}")
 out = ROOT / "native-rsxkit" / "premium_atlas.h"
 with out.open("w", encoding="ascii") as f:
     f.write("#ifndef P5_PREMIUM_ATLAS_H\n#define P5_PREMIUM_ATLAS_H\n#include <stdint.h>\n")
-    f.write("#define PREMIUM_ATLAS_WIDTH 320u\n#define PREMIUM_ATLAS_HEIGHT 448u\n")
+    f.write("#define PREMIUM_ATLAS_WIDTH 320u\n#define PREMIUM_ATLAS_HEIGHT 512u\n")
     f.write("static const uint8_t premium_atlas_rgba[] = {\n")
     for i in range(0, len(data), 24):
         f.write(",".join("0x%02X" % b for b in data[i:i+24]) + ",\n")
