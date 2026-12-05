@@ -116,6 +116,10 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin:$PATH"
+          mkdir -p "$GITHUB_WORKSPACE/native-rsxkit/pkgfiles/USRDIR"
+          curl --fail --location --retry 3 "https://curl.se/ca/cacert.pem" \
+            --output "$GITHUB_WORKSPACE/native-rsxkit/pkgfiles/USRDIR/cacert.pem"
+          test -s "$GITHUB_WORKSPACE/native-rsxkit/pkgfiles/USRDIR/cacert.pem"
           make -C "$GITHUB_WORKSPACE/native-rsxkit" clean
           make -C "$GITHUB_WORKSPACE/native-rsxkit" V=1 pkg
           test -s "$GITHUB_WORKSPACE/native-rsxkit/p5-rsxkit-launcher.pkg"
