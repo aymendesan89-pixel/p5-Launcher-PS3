@@ -259,8 +259,8 @@ int main(void){
             else if((p&4u)&&selected==1){
                 const char *store_eboot="/dev_hdd0/game/NPXS10015/USRDIR/EBOOT.BIN";
                 if(file_exists(store_eboot)){
-                    int src=sysProcessExitSpawn2(store_eboot,NULL,NULL,NULL,0,1001,SYS_PROCESS_SPAWN_STACK_SIZE_1M);
-                    if(src!=0)screen_mode=2;
+                    sysProcessExitSpawn2(store_eboot,NULL,NULL,NULL,0,1001,SYS_PROCESS_SPAWN_STACK_SIZE_1M);
+                    screen_mode=2;
                 }else screen_mode=2;
             }else if(p&4u)frame_no++;
         }
