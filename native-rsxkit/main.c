@@ -42,6 +42,8 @@ static char translator_status[128]="Press X to enter text";
 static int translator_action=0;
 static int translator_target=0;
 static int translator_osk_open=0;
+static sys_mem_container_t translator_osk_container=-1;
+static oskCallbackReturnParam translator_osk_return;
 static int translator_font_ready=0;
 static int translator_arabic_glyphs=0;
 static char translator_display_output[2048]="";
@@ -74,21 +76,24 @@ static void sysutil_cb(uint64_t s,uint64_t p,void*u){
     (void)p;(void)u;
     if(s==SYSUTIL_EXIT_GAME){running=0;return;}
     if(s==SYSUTIL_OSK_DONE){
-        oskCallbackReturnParam out;
-        memset(&out,0,sizeof(out));
-        out.len=512;
-        out.str=translator_osk_buffer;
-        if(oskGetInputText(&out)==0&&out.res==OSK_OK){
-            utf16_to_utf8(out.str,translator_input,sizeof(translator_input));
+        oskUnloadAsync(&translator_osk_return);
+        if(translator_osk_return.res==OSK_OK){
+            utf16_to_utf8(translator_osk_return.str,translator_input,sizeof(translator_input));
             if(translator_input[0])snprintf(translator_status,sizeof(translator_status),"Text entered - choose Translate");
             else snprintf(translator_status,sizeof(translator_status),"No text entered");
-        }else snprintf(translator_status,sizeof(translator_status),"Keyboard input was not received");
-        oskUnloadAsync(&out);
-        translator_osk_open=0;
+        }else{
+            snprintf(translator_status,sizeof(translator_status),"Input cancelled");
+        }
     }else if(s==SYSUTIL_OSK_INPUT_CANCELED){
+        oskAbort();
+        oskUnloadAsync(&translator_osk_return);
         snprintf(translator_status,sizeof(translator_status),"Input cancelled");
     }else if(s==SYSUTIL_OSK_UNLOADED){
         translator_osk_open=0;
+        if(translator_osk_container!=-1){
+            sysMemContainerDestroy(translator_osk_container);
+            translator_osk_container=-1;
+        }
     }
 }
 static void translator_open_keyboard(void){
@@ -104,11 +109,24 @@ static void translator_open_keyboard(void){
     field.message=(u16*)translator_osk_message;
     field.startText=(u16*)translator_osk_empty;
     field.maxLength=500;
+    oskSetInitialInputDevice(OSK_DEVICE_PAD);
     oskSetKeyLayoutOption(OSK_FULLKEY_PANEL);
-    if(oskLoadAsync((sys_mem_container_t)-1,&param,&field)==0)
+    oskSetLayoutMode(OSK_LAYOUTMODE_HORIZONTAL_ALIGN_CENTER|OSK_LAYOUTMODE_VERTICAL_ALIGN_CENTER);
+    if(sysMemContainerCreate(&translator_osk_container,4*1024*1024)!=0){
+        translator_osk_container=-1;
+        snprintf(translator_status,sizeof(translator_status),"Could not allocate keyboard memory");
+        return;
+    }
+    memset(&translator_osk_return,0,sizeof(translator_osk_return));
+    translator_osk_return.len=511;
+    translator_osk_return.str=translator_osk_buffer;
+    if(oskLoadAsync(translator_osk_container,&param,&field)==0)
         translator_osk_open=1;
-    else
+    else{
+        sysMemContainerDestroy(translator_osk_container);
+        translator_osk_container=-1;
         snprintf(translator_status,sizeof(translator_status),"Could not open PS3 keyboard");
+    }
 }
 static void translator_run(void){
     if(!translator_input[0]){
