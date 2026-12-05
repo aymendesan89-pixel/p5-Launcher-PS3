@@ -104,8 +104,26 @@ static void draw_header(void)
 #include "icons.h"
 static void draw_icon(int n, float x, float y, float size)
 {
-    rsxkit_ui_image_part(0, x, y, size, size,
-                         (float)(n * 64), 0.0f, 64.0f, 64.0f, 0xFFFFFFFFu);
+    if (n >= 0 && n < 4) {
+        rsxkit_ui_image(n, x, y, size, size, 0xFFFFFFFFu);
+        return;
+    }
+    /* Power symbol drawn separately; it does not share or crop another icon. */
+    {
+        int i;
+        float cx = x + size * 0.5f;
+        float cy = y + size * 0.55f;
+        float r = size * 0.30f;
+        for (i = 0; i < 18; ++i) {
+            float a = 0.55f + (float)i * 5.18f / 17.0f;
+            float px = cx + cosf(a) * r;
+            float py = cy + sinf(a) * r;
+            rsxkit_ui_rect(px - size * 0.035f, py - size * 0.035f,
+                           size * 0.07f, size * 0.07f, 0xEAF6FFFFu);
+        }
+        rsxkit_ui_rect(cx - size * 0.035f, y + size * 0.10f,
+                       size * 0.07f, size * 0.40f, 0xEAF6FFFFu);
+    }
 }
 
 static void rounded_panel(float x, float y, float w, float h, float radius,
@@ -245,8 +263,11 @@ int main(void)
         ioPadEnd();
         return 2;
     }
-    if (rsxkit_ui_image_set(0, p5_icons_rgba, 320, 64) != RSXKIT_OK) {
-        printf("premium icon atlas upload failed\\n");
+    if (rsxkit_ui_image_set(0, p5_icon_users, 64, 64) != RSXKIT_OK ||
+        rsxkit_ui_image_set(1, p5_icon_games, 64, 64) != RSXKIT_OK ||
+        rsxkit_ui_image_set(2, p5_icon_library, 64, 64) != RSXKIT_OK ||
+        rsxkit_ui_image_set(3, p5_icon_settings, 64, 64) != RSXKIT_OK) {
+        printf("independent icon texture upload failed\\n");
         rsxkit_shutdown(); ioPadEnd(); return 3;
     }
     while (running) {
