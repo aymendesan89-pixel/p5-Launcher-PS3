@@ -105,6 +105,33 @@ static void draw_icon(int n, float x, float y, float size)
                          (float)(n * 64), 0.0f, 64.0f, 64.0f, 0xFFFFFFFFu);
 }
 
+static void rounded_panel(float x, float y, float w, float h, float radius,
+                            uint32_t top, uint32_t bottom)
+{
+    int i;
+    const int bands = 32;
+    const float band_h = h / (float)bands;
+    for (i = 0; i < bands; ++i) {
+        float cy = ((float)i + 0.5f) * band_h;
+        float inset = 0.0f;
+        float edge = cy < h * 0.5f ? cy : h - cy;
+        float t = (float)i / (float)(bands - 1);
+        uint32_t r, g, b, a, color;
+        if (edge < radius) {
+            float v = radius * radius - (radius - edge) * (radius - edge);
+            if (v > 0.0f) inset = radius - sqrtf(v);
+        }
+        r = (uint32_t)(((top >> 24) & 255) * (1.0f - t) + ((bottom >> 24) & 255) * t);
+        g = (uint32_t)(((top >> 16) & 255) * (1.0f - t) + ((bottom >> 16) & 255) * t);
+        b = (uint32_t)(((top >> 8) & 255) * (1.0f - t) + ((bottom >> 8) & 255) * t);
+        a = (uint32_t)((top & 255) * (1.0f - t) + (bottom & 255) * t);
+        color = (r << 24) | (g << 16) | (b << 8) | a;
+        if (w > inset * 2.0f && band_h > 0.0f)
+            rsxkit_ui_rect(x + inset, y + (float)i * band_h,
+                           w - inset * 2.0f, band_h + 1.0f, color);
+    }
+}
+
 static void draw_card(int index, float x, float y, float w, float h, int active)
 {
     static const char *names[5] = {"USERS", "GAMES", "LIBRARY", "SETTINGS", "POWER"};
