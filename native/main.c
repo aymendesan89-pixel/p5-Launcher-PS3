@@ -166,16 +166,17 @@ static void filled_triangle(FB*b,int x1,int y1,int x2,int y2,int x3,int y3,uint3
 static void circle_outline(FB*b,int cx,int cy,int r,int thick,uint32_t color);
 static void draw_ps3_ribbon(FB*b,int base,int amp,float freq,float phase,int thick,uint32_t color){
  int x,px=0,py=base+(int)(sinf(phase)*amp);
- for(x=3;x<=b->w;x+=3){
+ /* Coarse segments reduce CPU work; thin strokes avoid huge per-pixel fills. */
+ for(x=0;x<=b->w;x+=12){
   float a=(float)x*freq+phase;
   int yy=base+(int)(sinf(a)*amp)+(int)(sinf(a*0.47f+1.2f)*amp/3);
-  draw_line(b,px,py,x,yy,thick,color);
+  if(x)draw_line(b,px,py,x,yy,thick,color);
   px=x;py=yy;
  }
 }
 static void background(FB*b){
- int y,x; unsigned int frame=++anim_frame;
- /* One continuous midnight-blue gradient: no horizontal split or hard color bands. */
+ int y; unsigned int frame=++anim_frame;
+ /* Continuous dark-blue gradient. */
  for(y=0;y<b->h;y++){
   unsigned int t=(unsigned int)y*255u/(unsigned int)(b->h?b->h:1);
   unsigned int r=(5u*(255u-t)+1u*t)/255u;
@@ -184,23 +185,21 @@ static void background(FB*b){
   uint32_t col=(r<<16)|(g<<8)|bl;
   box(b,0,y,b->w,1,col);
  }
- /* Slow, layered PS3-inspired flowing ribbons across the entire screen. */
+ /* Two lightweight flowing ribbons instead of six expensive thick layers. */
  {
-  float phase=(float)frame*0.018f;
-  draw_ps3_ribbon(b,b->h*62/100,b->h*13/100,0.0060f,phase,30,0x00102E67);
-  draw_ps3_ribbon(b,b->h*62/100,b->h*13/100,0.0060f,phase+0.12f,14,0x00205BA8);
-  draw_ps3_ribbon(b,b->h*62/100,b->h*13/100,0.0060f,phase+0.22f,4,0x0064BFFF);
-  draw_ps3_ribbon(b,b->h*72/100,b->h*9/100,0.0044f,-phase*0.72f,20,0x00104487);
-  draw_ps3_ribbon(b,b->h*72/100,b->h*9/100,0.0044f,-phase*0.72f+0.18f,5,0x003D9CEB);
-  draw_ps3_ribbon(b,b->h*48/100,b->h*7/100,0.0034f,phase*0.55f,3,0x002B78C5);
+  float phase=(float)(frame/3u)*0.025f;
+  draw_ps3_ribbon(b,b->h*62/100,b->h*12/100,0.0060f,phase,5,0x00305F9C);
+  draw_ps3_ribbon(b,b->h*70/100,b->h*8/100,0.0044f,-phase*0.7f,3,0x00438ED0);
  }
- /* Subtle moving light points, kept away from text and cards where possible. */
- for(x=0;x<18;x++){
-  int px=(x*137+(int)(frame*(1u+(unsigned int)(x%3))))%(b->w?b->w:1);
-  int py=(x*83+(int)(frame/3u*(1u+(unsigned int)(x%2))))%(b->h?b->h:1);
-  box(b,px,py,2,2,0x00528FC8);
+ /* A few subtle stars, updated slowly. */
+ if((frame%4u)==0u){
+  int x;
+  for(x=0;x<10;x++){
+   int px=(x*181+(int)(frame/4u*(1u+(unsigned int)(x%3))))%(b->w?b->w:1);
+   int py=(x*97+(int)(frame/12u*(1u+(unsigned int)(x%2))))%(b->h?b->h:1);
+   box(b,px,py,2,2,0x00528FC8);
+  }
  }
- /* Fine horizon glow above the bottom control bar. */
  box(b,0,b->h*87/100,b->w,2,0x003B8FE0);
 }
 static void header(FB*b,const char*name){
