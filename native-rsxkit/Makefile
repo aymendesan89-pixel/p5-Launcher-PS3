@@ -13,6 +13,7 @@ BUILD := build
 SOURCE := .
 INCLUDE := $(RSXKIT_DIR)/include
 DATA :=
+PKGFILES := pkgfiles
 LIBS := $(RSXKIT_DIR)/build/librsxkit.a -lcurl -lmbedtls -lmbedx509 -lmbedcrypto -lnet -lsysmodule -lrsx -lgcm_sys -lsysutil -lio -llv2 -lrt -lm
 LIBPATHS += $(LIBPSL1GHT_LIB) -L$(PS3DEV)/portlibs/ppu/lib
 
