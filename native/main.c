@@ -449,19 +449,20 @@ int main(int argc,char**argv){
    padData d;
    if(ioPadGetData(i,&d)==0){
     uint32_t buttons=pad_buttons,pressed;
-    /* PSL1GHT ioPadGetData only supplies a new snapshot when input changes.
-       A zero-length packet means "no change", not "all buttons released".
-       Keep the last snapshot so held directions can repeat reliably. */
+    /* Read the documented digital button words, avoiding compiler-dependent
+       bitfield layout in padData. A zero-length packet means no change. */
     if(d.len>0){
+     u16 digital1=d.button[PAD_BUTTON_OFFSET_DIGITAL1];
+     u16 digital2=d.button[PAD_BUTTON_OFFSET_DIGITAL2];
      buttons=0;
-     if(d.BTN_UP)buttons|=1u;
-     if(d.BTN_DOWN)buttons|=2u;
-     if(d.BTN_CROSS)buttons|=4u;
-     if(d.BTN_CIRCLE)buttons|=8u;
-     if(d.BTN_LEFT)buttons|=16u;
-     if(d.BTN_RIGHT)buttons|=32u;
-     if(d.BTN_START)buttons|=64u;
-     if(d.BTN_SELECT)buttons|=128u;
+     if(digital1&PAD_CTRL_UP)buttons|=1u;
+     if(digital1&PAD_CTRL_DOWN)buttons|=2u;
+     if(digital2&PAD_CTRL_CROSS)buttons|=4u;
+     if(digital2&PAD_CTRL_CIRCLE)buttons|=8u;
+     if(digital1&PAD_CTRL_LEFT)buttons|=16u;
+     if(digital1&PAD_CTRL_RIGHT)buttons|=32u;
+     if(digital1&PAD_CTRL_START)buttons|=64u;
+     if(digital1&PAD_CTRL_SELECT)buttons|=128u;
      pad_buttons=buttons;
     }
     /* D-pad repeats while held: immediate move, then 300 ms delay and 100 ms repeat at 60 Hz. */
