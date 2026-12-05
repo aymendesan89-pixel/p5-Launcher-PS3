@@ -280,8 +280,8 @@ static void tile_art(FB*b,int x,int y,int size,int kind,int active){
   round_box(b,cx,cy+r/8,r*3/4,r/2,r/4,0x004B9DE8);
   draw_line(b,cx-r/2,cy+r/4,cx-r/4,cy+r/2,t*2,white);
   draw_line(b,cx+r/2,cy+r/4,cx+r/4,cy+r/2,t*2,white);
-  draw_line(b,cx-r/3,cy-r/3,cx-r/3,cy-r/3+t,0x00FFFFFF);
-  draw_line(b,cx+r/3,cy-r/3,cx+r/3,cy-r/3+t,0x00FFFFFF);
+  draw_line(b,cx-r/3,cy-r/3,cx-r/3,cy-r/3+t,t,0x00FFFFFF);
+  draw_line(b,cx+r/3,cy-r/3,cx+r/3,cy-r/3+t,t,0x00FFFFFF);
  }else if(kind==3){
   /* Mechanical settings gear with eight teeth, inner ring and center hub. */
   for(k=0;k<8;k++){
