@@ -37,17 +37,17 @@ jobs:
           curl --fail --location --retry 3 \
             "https://wallpapercg.com/download/astro-bot-5120x2880-26780.jpg" \
             --output "$RUNNER_TEMP/astro-bot.jpg"
-          convert "$RUNNER_TEMP/astro-bot.jpg" -auto-orient -resize '1920x1080^' \
-            -gravity center -extent 1920x1080 -depth 8 RGBA:"$RUNNER_TEMP/astro-bot.rgba"
+          convert "$RUNNER_TEMP/astro-bot.jpg" -auto-orient -resize '960x540^' \
+            -gravity center -extent 960x540 -depth 8 RGBA:"$RUNNER_TEMP/astro-bot.rgba"
           python3 - "$RUNNER_TEMP/astro-bot.rgba" <<'PY'
           import sys
           from pathlib import Path
           data = Path(sys.argv[1]).read_bytes()
-          assert len(data) == 1920 * 1080 * 4, len(data)
+          assert len(data) == 960 * 540 * 4, len(data)
           out = Path("native-rsxkit/astro_wallpaper.h")
           with out.open("w") as f:
               f.write("#ifndef ASTRO_WALLPAPER_H\n#define ASTRO_WALLPAPER_H\n")
-              f.write("#include <stdint.h>\n#define ASTRO_WALLPAPER_WIDTH 320u\n#define ASTRO_WALLPAPER_HEIGHT 180u\n")
+              f.write("#include <stdint.h>\n#define ASTRO_WALLPAPER_WIDTH 960u\n#define ASTRO_WALLPAPER_HEIGHT 540u\n")
               f.write("static const uint8_t astro_wallpaper_rgba[] = {\n")
               for i in range(0, len(data), 24):
                   f.write(",".join("0x%02X" % b for b in data[i:i+24]) + ",\n")
