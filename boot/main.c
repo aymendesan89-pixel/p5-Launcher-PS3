@@ -4,11 +4,14 @@
 #include <malloc.h>
 #include <unistd.h>
 #include <stdint.h>
+#include <sys/process.h>
 #include <sysutil/sysutil.h>
 #include <sysutil/msg.h>
 #include <sysutil/video.h>
 #include <rsx/gcm_sys.h>
 #include <rsx/rsx.h>
+
+SYS_PROCESS_PARAM(1001, 0x100000);
 
 #define CB_SIZE   0x100000
 #define HOST_SIZE (32 * 1024 * 1024)
@@ -52,16 +55,6 @@ static void do_flip(int id) {
     }
 }
 
-static void wait_rsx_idle(void) {
-    const uint32_t label_index = 255;
-    uint32_t value = 1;
-    rsxSetWriteBackendLabel(context, label_index, value);
-    rsxSetWaitLabel(context, label_index, value);
-    rsxSetWriteBackendLabel(context, label_index, value + 1);
-    rsxFlushBuffer(context);
-    while (*(volatile uint32_t *)gcmGetLabelAddress(label_index) != value + 1)
-        usleep(30);
-}
 
 static int init_display(void) {
     videoState state;
@@ -83,7 +76,6 @@ static int init_display(void) {
         return 4;
 
     memset(&config, 0, sizeof(config));
-    wait_rsx_idle();
     config.resolution = state.displayMode.resolution;
     config.format = VIDEO_BUFFER_FORMAT_XRGB;
     config.pitch = resolution.width * sizeof(uint32_t);
@@ -153,7 +145,7 @@ int main(int argc, char **argv) {
 
     dialog_done = 0;
     rc = msgDialogOpen2(type,
-        "BOOT TEST 53 OK. RSX display and SYSUTIL callbacks are active.",
+        "BOOT TEST 56 OK. Process parameters and simplified RSX startup are active.",
         dialog_callback, NULL, NULL);
     if (rc != 0) {
         sysUtilUnregisterCallback(SYSUTIL_EVENT_SLOT0);
