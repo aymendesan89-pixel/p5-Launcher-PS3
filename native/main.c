@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <sys/process.h>
+#include <sysmodule/sysmodule.h>
 #include <sysutil/sysutil.h>
 #include <sysutil/msg.h>
 #include <sysutil/video.h>
@@ -168,8 +169,10 @@ static void page(FB*b){
 }
 int main(int argc,char**argv){
  int cur=0,i,init_error=0,loop_checkpoint_shown=0;uint32_t previous=0;(void)argc;(void)argv;
+ int module_rc=sysModuleLoad(SYSMODULE_SYSUTIL);
+ if(module_rc!=SYSMODULE_OK && module_rc!=SYSMODULE_ERR_DUPLICATE) return 30;
  sysUtilRegisterCallback(0,callback,NULL);
- if(video_init(&init_error)!=0){show_startup_error(init_error?init_error:99);sysUtilUnregisterCallback(0);return 0;}
+ if(video_init(&init_error)!=0){show_startup_error(init_error?init_error:99);sysUtilUnregisterCallback(0);sysModuleUnload(SYSMODULE_SYSUTIL);return 0;}
  show_startup_checkpoint(20);
  /* Controller initialization is optional: never quit to XMB just because
     the pad service is unavailable. The dashboard must still be displayed. */
@@ -212,5 +215,6 @@ int main(int argc,char**argv){
  for(i=0;i<NBUF;i++)if(fb[i].p){rsxFree(fb[i].p);fb[i].p=NULL;}
  rsxFinish(ctx,1);ctx=NULL;
  if(host_mem){free(host_mem);host_mem=NULL;}
+ sysModuleUnload(SYSMODULE_SYSUTIL);
  return 0;
 }
