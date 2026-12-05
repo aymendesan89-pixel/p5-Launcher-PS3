@@ -4,10 +4,8 @@
 #include <malloc.h>
 #include <unistd.h>
 #include <stdint.h>
-#include <stdio.h>
 #include <sys/process.h>
 #include <sysutil/sysutil.h>
-#include <sysutil/msg.h>
 #include <sysutil/video.h>
 #include <io/pad.h>
 #include <rsx/gcm_sys.h>
@@ -18,68 +16,57 @@
 SYS_PROCESS_PARAM(1001, 0x100000);
 #define HOST_SIZE (32*1024*1024)
 #define NBUF 2
-typedef struct { uint32_t *p, off; uint16_t w,h; int id; } FB;
+typedef struct { uint32_t *p, off, pitch; uint16_t w,h; int id; } FB;
 static gcmContextData *ctx;
 static void *host_mem;
 static FB fb[NBUF];
 static volatile int running=1;
-static volatile int startup_dialog_done=0;
-static void startup_dialog_callback(msgButton button,void *userdata){(void)button;(void)userdata;startup_dialog_done=1;}
-static void show_startup_error(int code){
- char message[160];
- msgType type=(msgType)(MSG_DIALOG_NORMAL|MSG_DIALOG_BTN_OK);
- snprintf(message,sizeof(message),"PS5 Launcher startup failed. Diagnostic code: %d. Please report this number.",code);
- startup_dialog_done=0;
- if(msgDialogOpen2(type,message,startup_dialog_callback,NULL,NULL)==0){
-  while(!startup_dialog_done){sysUtilCheckCallback();usleep(10000);}
-  msgDialogAbort();
- }
-}
-
-static void show_startup_checkpoint(int stage){
- char message[160];
- msgType type=(msgType)(MSG_DIALOG_NORMAL|MSG_DIALOG_BTN_OK);
- snprintf(message,sizeof(message),"PS5 Launcher diagnostic checkpoint: %d. Press OK and report this number.",stage);
- startup_dialog_done=0;
- if(msgDialogOpen2(type,message,startup_dialog_callback,NULL,NULL)==0){
-  while(!startup_dialog_done){sysUtilCheckCallback();usleep(10000);}
-  msgDialogAbort();
- }
-}
-
-#define GCM_LABEL_INDEX 255
-
 static int selected=0, screen=0, page_selected=0;
 static uint32_t pitch;
+static int flip_pending=0;
 
 static void callback(uint64_t s,uint64_t p,void*u){(void)p;(void)u;if(s==SYSUTIL_EXIT_GAME)running=0;}
-static void wait_flip(void){
- /* Match the upstream PSL1GHT videoTest sample: wait while flip status is nonzero. */
- while(gcmGetFlipStatus()!=0)usleep(200);
- gcmResetFlipStatus();
+/* Never park the RSX on gcmSetWaitFlip: poll on the PPU with a hard timeout. */
+static int wait_flip(void){
+ unsigned int tries=0;
+ if(!flip_pending)return 1;
+ while(gcmGetFlipStatus()!=0){
+  if(tries++>=10000)return 0;
+  usleep(200);
+ }
+ flip_pending=0;
+ return 1;
 }
 static int video_init(int *error_code){
  videoState st;
  videoResolution r;
- videoConfiguration cfg;
- int i;
+ videoConfiguration cfg,current_cfg;
+ int i,have_current_cfg=0;
  if(error_code)*error_code=0;
  host_mem=memalign(1024*1024,HOST_SIZE);
  if(!host_mem){if(error_code)*error_code=1;goto fail;}
  if(rsxInit(&ctx,CB_SIZE,HOST_SIZE,host_mem)!=0||!ctx){if(error_code)*error_code=2;goto fail;}
  if(videoGetState(0,0,&st)!=0){if(error_code)*error_code=3;goto fail;}
  if(videoGetResolution(st.displayMode.resolution,&r)!=0){if(error_code)*error_code=4;goto fail;}
+ /* Preserve the XMB's active pitch when possible. On 1080p the console may
+    use an 8192-byte stride, not width*4 (7680); changing it can blank HDMI. */
+ if(videoGetConfiguration(0,&current_cfg,NULL)==0)have_current_cfg=1;
  memset(&cfg,0,sizeof(cfg));
- cfg.resolution=st.displayMode.resolution;
- cfg.format=VIDEO_BUFFER_FORMAT_XRGB;
- cfg.pitch=r.width*4;
- cfg.aspect=st.displayMode.aspect;
+ if(have_current_cfg && current_cfg.resolution==st.displayMode.resolution &&
+    current_cfg.format==VIDEO_BUFFER_FORMAT_XRGB && current_cfg.pitch>=r.width*4){
+  cfg=current_cfg;
+ }else{
+  cfg.resolution=st.displayMode.resolution;
+  cfg.format=VIDEO_BUFFER_FORMAT_XRGB;
+  cfg.pitch=(r.width*4+63)&~63u;
+  cfg.aspect=st.displayMode.aspect;
+ }
+ pitch=cfg.pitch;
  if(videoConfigure(0,&cfg,NULL,0)!=0){if(error_code)*error_code=5;goto fail;}
  if(videoGetState(0,0,&st)!=0){if(error_code)*error_code=6;goto fail;}
  gcmSetFlipMode(GCM_FLIP_VSYNC);
- pitch=r.width*4;
  for(i=0;i<NBUF;i++){
-  fb[i].w=r.width;fb[i].h=r.height;fb[i].id=i;
+  fb[i].w=r.width;fb[i].h=r.height;fb[i].id=i;fb[i].pitch=pitch;
   fb[i].p=(uint32_t*)rsxMemalign(64,pitch*r.height);
   if(!fb[i].p){if(error_code)*error_code=7+i;goto fail;}
   memset(fb[i].p,0,pitch*r.height);
@@ -94,10 +81,17 @@ fail:
  if(host_mem){free(host_mem);host_mem=NULL;}
  return -1;
 }
-static void present(int id){if(gcmSetFlip(ctx,id)==0){rsxFlushBuffer(ctx);gcmSetWaitFlip(ctx);}}
+static int present(int id){
+ if(!wait_flip())return 0;
+ gcmResetFlipStatus();
+ if(gcmSetFlip(ctx,id)!=0)return 0;
+ rsxFlushBuffer(ctx);
+ flip_pending=1;
+ return 1;
+}
 static void box(FB*b,int x,int y,int w,int h,uint32_t c){
  int yy,xx;if(x<0){w+=x;x=0;}if(y<0){h+=y;y=0;}if(x+w>b->w)w=b->w-x;if(y+h>b->h)h=b->h-y;if(w<=0||h<=0)return;
- for(yy=y;yy<y+h;yy++){uint32_t*q=b->p+yy*b->w+x;for(xx=0;xx<w;xx++)q[xx]=c;}
+ for(yy=y;yy<y+h;yy++){uint32_t*q=b->p+yy*(b->pitch/4)+x;for(xx=0;xx<w;xx++)q[xx]=c;}
 }
 /* 5x7 glyphs: A-Z then 0-9. */
 static const uint8_t glyph[36][5]={
@@ -154,16 +148,16 @@ static void page(FB*b){
  else label(b,left,h-112,"SETTINGS CONTROLS NOT IMPLEMENTED",1,0x00E0B8A0);
 }
 int main(int argc,char**argv){
- int cur=0,i,init_error=0,loop_checkpoint_shown=0;uint32_t previous=0;(void)argc;(void)argv;
+ int cur=0,i,init_error=0,pad_ready,rsx_healthy=1;uint32_t previous=0;(void)argc;(void)argv;
  if(sysUtilRegisterCallback(SYSUTIL_EVENT_SLOT0,callback,NULL)!=SYSUTIL_OK) return 31;
- if(video_init(&init_error)!=0){show_startup_error(init_error?init_error:99);sysUtilUnregisterCallback(SYSUTIL_EVENT_SLOT0);return 0;}
- show_startup_checkpoint(20);
+ if(video_init(&init_error)!=0){sysUtilUnregisterCallback(SYSUTIL_EVENT_SLOT0);return 40+(init_error?init_error:99);}
  /* Controller initialization is optional: never quit to XMB just because
     the pad service is unavailable. The dashboard must still be displayed. */
- int pad_ready=(ioPadInit(7)==0);
- dashboard(&fb[NBUF-1]);present(NBUF-1);
- show_startup_checkpoint(21);
+ pad_ready=(ioPadInit(7)==0);
+ dashboard(&fb[NBUF-1]);
+ if(!present(NBUF-1)){rsx_healthy=0;running=0;}
  while(running){
+  if(!wait_flip()){rsx_healthy=0;break;}
   padInfo2 info;
   if(pad_ready && ioPadGetInfo2(&info)==0)for(i=0;i<MAX_PORT_NUM;i++)if(info.port_status[i]&1u){
    padData d;
@@ -187,17 +181,18 @@ int main(int argc,char**argv){
     }
    }
   }
-  wait_flip();
   if(screen==0)dashboard(&fb[cur]);else page(&fb[cur]);
-  present(fb[cur].id);cur=(cur+1)%NBUF;
+  if(!present(fb[cur].id)){rsx_healthy=0;break;}
+  cur=(cur+1)%NBUF;
   /* VSYNC is the frame clock; do not add a second 16 ms sleep here,
      which would unnecessarily reduce the dashboard refresh rate. */
   sysUtilCheckCallback();
-  if(!loop_checkpoint_shown){show_startup_checkpoint(22);loop_checkpoint_shown=1;}
  }
- sysUtilUnregisterCallback(SYSUTIL_EVENT_SLOT0);if(pad_ready)ioPadEnd();gcmSetWaitFlip(ctx);
- for(i=0;i<NBUF;i++)if(fb[i].p){rsxFree(fb[i].p);fb[i].p=NULL;}
- rsxFinish(ctx,1);ctx=NULL;
- if(host_mem){free(host_mem);host_mem=NULL;}
+ sysUtilUnregisterCallback(SYSUTIL_EVENT_SLOT0);if(pad_ready)ioPadEnd();
+ if(rsx_healthy && wait_flip()){
+  rsxFinish(ctx,1);ctx=NULL;
+  for(i=0;i<NBUF;i++)if(fb[i].p){rsxFree(fb[i].p);fb[i].p=NULL;}
+  if(host_mem){free(host_mem);host_mem=NULL;}
+ }
  return 0;
 }
