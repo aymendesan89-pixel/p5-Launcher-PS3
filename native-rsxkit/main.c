@@ -99,14 +99,16 @@ static void draw_header(void)
 
 #define ICON_W 96
 #define ICON_H 96
-static uint8_t icon_pixels[5][ICON_W * ICON_H * 4];
+static uint8_t icon_pixels[4][192 * ICON_H * 4];
 static void icon_px(int n, int x, int y, uint8_t a)
 {
-    int k;
-    if (x < 0 || x >= ICON_W || y < 0 || y >= ICON_H) return;
-    k = (y * ICON_W + x) * 4;
-    icon_pixels[n][k] = 224; icon_pixels[n][k+1] = 246;
-    icon_pixels[n][k+2] = 255; icon_pixels[n][k+3] = a;
+    int k, slot, ox = 0;
+    if (x < 0 || x >= ICON_W || y < 0 || y >= ICON_H || n < 0 || n > 4) return;
+    slot = n < 3 ? n : 3;
+    if (n == 4) ox = 96;
+    k = (y * (slot == 3 ? 192 : 96) + x + ox) * 4;
+    icon_pixels[slot][k] = 224; icon_pixels[slot][k+1] = 246;
+    icon_pixels[slot][k+2] = 255; icon_pixels[slot][k+3] = a;
 }
 static void icon_disc(int n, int cx, int cy, int r)
 {
@@ -164,9 +166,36 @@ static void build_icons(void)
 }
 static void draw_icon(int n, float x, float y, float size)
 {
-    rsxkit_ui_image(n,x,y,size,size,0xFFFFFFFFu);
+    int slot = n < 3 ? n : 3;
+    float sx = n == 4 ? 96.0f : 0.0f;
+    rsxkit_ui_image_part(slot, x, y, size, size, sx, 0, 96, 96, 0xFFFFFFFFu);
 }
 
+static void rounded_panel(float x, float y, float w, float h, float radius,
+                            uint32_t top, uint32_t bottom)
+{
+    int i, bands = 28;
+    float band = h / (float)bands;
+    for (i = 0; i < bands; ++i) {
+        float yy = y + i * band;
+        float inset = 0.0f;
+        float edge_y = (i < 14) ? (yy + band * 0.5f - y) :
+                       (y + h - (yy + band * 0.5f));
+        if (edge_y < radius) {
+            float q = radius * radius - (radius - edge_y) * (radius - edge_y);
+            if (q > 0.0f) inset = radius - (float)sqrt(q);
+        }
+        {
+            float t = (float)i / (float)(bands - 1);
+            uint32_t rr = (uint32_t)((((top >> 24) & 255) * (1.0f-t)) + (((bottom >> 24) & 255) * t));
+            uint32_t gg = (uint32_t)((((top >> 16) & 255) * (1.0f-t)) + (((bottom >> 16) & 255) * t));
+            uint32_t bb = (uint32_t)((((top >> 8) & 255) * (1.0f-t)) + (((bottom >> 8) & 255) * t));
+            uint32_t aa = (uint32_t)(((top & 255) * (1.0f-t)) + ((bottom & 255) * t));
+            uint32_t color = (rr<<24) | (gg<<16) | (bb<<8) | aa;
+            rsxkit_ui_rect(x + inset, yy, w - inset * 2.0f, band + 1.0f, color);
+        }
+    }
+}
 static void draw_card(int index, float x, float y, float w, float h, int active)
 {
     static const char *names[5] = {"USERS", "GAMES", "LIBRARY", "SETTINGS", "POWER"};
@@ -175,23 +204,20 @@ static void draw_card(int index, float x, float y, float w, float h, int active)
         "SYSTEM OPTIONS", "EXIT TO XMB"
     };
     uint32_t base = active ? 0x155BA8F0u : 0x102B568Fu;
-    if (active) {
-        rsxkit_ui_rect(x - 8, y - 8, w + 16, h + 16, 0x244CA8FFu);
-        rsxkit_ui_rect(x - 3, y - 3, w + 6, h + 6, 0x5558B8FFu);
-    }
-    rsxkit_ui_gradient(x, y, w, h,
-        active ? 0x174E8FFFu : 0x102447D8u,
-        active ? 0x0E2D63FFu : 0x0A1B39D8u,
-        base, active ? 0x0B2A5BFFu : 0x0A1A36E8u);
-    rsxkit_ui_rect(x, y, w, 2.5f, active ? 0x70C9FFFFu : 0x477DBBFFu);
+    /* layered shadow and rounded glass panel */
+    rounded_panel(x - 7, y + 8, w + 14, h + 12, 26.0f,
+                  active ? 0x07152C90u : 0x030A1880u,
+                  0x02071250u);
+    rounded_panel(x, y, w, h, 23.0f,
+                  active ? 0x245C91F5u : 0x193B68E8u,
+                  active ? 0x0B244BFAu : 0x08182FF0u);
+    rounded_panel(x + 2, y + 2, w - 4, 3, 2.0f,
+                  active ? 0x9ADFFFFFu : 0x5A8DBFFFu,
+                  active ? 0x2C83DFFFu : 0x244E7FFFu);
     /* soft neon layers behind a real procedural icon texture */
-    rsxkit_ui_rect(x + w * 0.25f - 7, y + 38, w * 0.50f + 14, w * 0.50f + 14,
-                   active ? 0x164FB8B0u : 0x102C6590u);
-    rsxkit_ui_gradient(x + w * 0.25f, y + 45, w * 0.50f, w * 0.50f,
-                   active ? 0x287ACBFFu : 0x1A4B83FFu,
-                   active ? 0x153E7FFFu : 0x102B50FFu,
-                   active ? 0x102B5FFFu : 0x0B1E3AFFu,
-                   active ? 0x1B5798FFu : 0x102B50FFu);
+    rounded_panel(x + w * 0.22f, y + 36, w * 0.56f, w * 0.56f, 18.0f,
+                  active ? 0x3C9AE0E0u : 0x214D7A90u,
+                  active ? 0x123E78C0u : 0x0C244590u);
     draw_icon(index, x + (w - (active ? 88.0f : 76.0f)) * 0.5f,
               y + 48.0f, active ? 88.0f : 76.0f);
     rsxkit_ui_text(x + 16, y + h - 58, names[index],
@@ -217,7 +243,7 @@ static void draw_dashboard(void)
     for (i = 0; i < 5; ++i)
         draw_card(i, x[i], y - (i == selected ? 12.0f : 0.0f),
                   widths[i], i == selected ? 292.0f : 266.0f, i == selected);
-    rsxkit_ui_rect(0, 654, LW, 66, 0xD0040D21u);
+    rounded_panel(36, 650, 1208, 58, 16, 0x132A4ADD, 0x08172DFA);
     rsxkit_ui_rect(0, 654, LW, 1.5f, 0x477FB8AAu);
     rsxkit_ui_text(58, 680, "D PAD  SELECT", 1.05f, 0xF1F7FFFFu, 0);
     rsxkit_ui_text(245, 680, "X  ACCEPT", 1.05f, 0xF1F7FFFFu, 0);
@@ -269,8 +295,16 @@ int main(void)
         return 2;
     }
     build_icons();
-    for (int icon_id = 0; icon_id < 5; ++icon_id)
-        rsxkit_ui_image_set(icon_id, icon_pixels[icon_id], ICON_W, ICON_H);
+    for (int icon_id = 0; icon_id < 3; ++icon_id) {
+        if (rsxkit_ui_image_set(icon_id, icon_pixels[icon_id], 96, 96) != RSXKIT_OK) {
+            printf("icon upload failed: %d\\n", icon_id);
+            rsxkit_shutdown(); ioPadEnd(); return 3;
+        }
+    }
+    if (rsxkit_ui_image_set(3, icon_pixels[3], 192, 96) != RSXKIT_OK) {
+        printf("combined icon upload failed\\n");
+        rsxkit_shutdown(); ioPadEnd(); return 4;
+    }
     while (running) {
         uint32_t pressed = 0;
         sysUtilCheckCallback();
