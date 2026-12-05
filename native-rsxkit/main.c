@@ -2,6 +2,7 @@
 #include <io/pad.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -203,7 +204,6 @@ static void draw_card(int index, float x, float y, float w, float h, int active)
         "CHOOSE PROFILE", "PLAY YOUR GAMES", "ALL CONTENT",
         "SYSTEM OPTIONS", "EXIT TO XMB"
     };
-    uint32_t base = active ? 0x155BA8F0u : 0x102B568Fu;
     /* layered shadow and rounded glass panel */
     rounded_panel(x - 7, y + 8, w + 14, h + 12, 26.0f,
                   active ? 0x07152C90u : 0x030A1880u,
