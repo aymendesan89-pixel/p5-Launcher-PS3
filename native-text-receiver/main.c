@@ -27,6 +27,7 @@ SYS_PROCESS_PARAM(1001, 0x100000);
 static volatile int running = 1;
 static int listener = -1;
 static int client = -1;
+static int network_started = 0;
 static char received_text[TEXT_CAP] = "";
 static char status_text[128] = "Starting network...";
 static uint32_t previous_buttons = 0;
@@ -171,9 +172,7 @@ int main(void)
     if (rc != RSXKIT_OK) { ioPadEnd(); return 1; }
     rc = rsxkit_ui_init();
     if (rc != RSXKIT_OK) { rsxkit_shutdown(); ioPadEnd(); return 2; }
-    if (start_server() != 0) {
-        /* Keep the diagnostic visible so a failed network start is not a silent exit. */
-    }
+    snprintf(status_text, sizeof(status_text), "Graphics ready - preparing network");
     while (running) {
         uint32_t pressed;
         sysUtilCheckCallback();
@@ -190,6 +189,12 @@ int main(void)
         draw_screen();
         rsxkit_ui_end();
         rsxkit_frame_end();
+        /* Present the first UI frame before network initialization. This separates
+           graphics startup failures from any delay or failure in netInitialize(). */
+        if (!network_started) {
+            network_started = 1;
+            (void)start_server();
+        }
     }
     close_client();
     if (listener >= 0) close(listener);
