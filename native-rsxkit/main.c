@@ -294,45 +294,29 @@ static int load_cover_page(void){
 static size_t webman_discard_body(char *ptr,size_t size,size_t nmemb,void *userdata){
     (void)ptr;(void)userdata;return size*nmemb;
 }
-static int webman_play_selected(void){
-    CURL *curl=NULL;
-    CURLcode rc;
-    char *escaped=NULL,*p;
-    char url[1024];
-    long http_code=0;
-    const char *root;
-    if(game_selected<0 || game_selected>=game_count)return -1;
-    if(translator_init()!=0){
-        snprintf(library_message,sizeof(library_message),"webMAN unavailable - use multiMAN");
-        return -1;
-    }
-    root=games[game_selected].root;
-    curl=curl_easy_init();
-    if(!curl){snprintf(library_message,sizeof(library_message),"webMAN request unavailable");return -1;}
-    escaped=curl_easy_escape(curl,root,0);
-    if(!escaped){curl_easy_cleanup(curl);snprintf(library_message,sizeof(library_message),"Path encoding failed - use multiMAN");return -1;}
-    for(p=escaped;*p;p++){
-        if(p[0]=='%' && p[1]=='2' && (p[2]=='F'||p[2]=='f')){
-            p[0]='/';memmove(p+1,p+3,strlen(p+3)+1);
+static int open_multiman(void){
+    /*
+     * multiMAN is not a webMAN HTTP service. Open its installed XMB app
+     * and let the user mount the selected title there.
+     * Common multiMAN application IDs are checked in order.
+     */
+    static const char *paths[]={
+        "/dev_hdd0/game/BLES80608/USRDIR/EBOOT.BIN",
+        "/dev_hdd0/game/BLUS30443/USRDIR/EBOOT.BIN",
+        "/dev_hdd0/game/NPEA00374/USRDIR/EBOOT.BIN"
+    };
+    size_t i;
+    for(i=0;i<sizeof(paths)/sizeof(paths[0]);i++){
+        if(file_exists(paths[i])){
+            snprintf(library_message,sizeof(library_message),
+                     "Opening multiMAN - select and mount your game");
+            sysProcessExitSpawn2(paths[i],NULL,NULL,NULL,0,1001,
+                                 SYS_PROCESS_SPAWN_STACK_SIZE_1M);
+            return 0;
         }
     }
-    while(*escaped=='/')memmove(escaped,escaped+1,strlen(escaped));
-    if(snprintf(url,sizeof(url),"http://127.0.0.1/play.ps3/%s",escaped)>=(int)sizeof(url)){
-        curl_free(escaped);snprintf(library_message,sizeof(library_message),"Game path too long");return -1;
-    }
-    curl_easy_setopt(curl,CURLOPT_URL,url);
-    curl_easy_setopt(curl,CURLOPT_CONNECTTIMEOUT,2L);
-    curl_easy_setopt(curl,CURLOPT_TIMEOUT,4L);
-    curl_easy_setopt(curl,CURLOPT_NOSIGNAL,1L);
-    curl_easy_setopt(curl,CURLOPT_WRITEFUNCTION,webman_discard_body);
-    rc=curl_easy_perform(curl);
-    if(rc==CURLE_OK)curl_easy_getinfo(curl,CURLINFO_RESPONSE_CODE,&http_code);
-    curl_easy_cleanup(curl);curl_free(escaped);
-    if(rc==CURLE_OK && http_code>=200 && http_code<400){
-        snprintf(library_message,sizeof(library_message),"webMAN request sent - start Disc icon in XMB");
-        return 0;
-    }
-    snprintf(library_message,sizeof(library_message),"webMAN not detected - mount this game in multiMAN");
+    snprintf(library_message,sizeof(library_message),
+             "multiMAN not found - open it from the XMB");
     return -1;
 }
 
