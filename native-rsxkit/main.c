@@ -296,27 +296,26 @@ static size_t webman_discard_body(char *ptr,size_t size,size_t nmemb,void *userd
 }
 static int open_multiman(void){
     /*
-     * multiMAN is not a webMAN HTTP service. Open its installed XMB app
-     * and let the user mount the selected title there.
-     * Common multiMAN application IDs are checked in order.
+     * multiMAN's installed launcher is RELOAD.SELF (not EBOOT.BIN).
+     * Try common title IDs. If no executable exists, stay in this app.
      */
     static const char *paths[]={
-        "/dev_hdd0/game/BLES80608/USRDIR/EBOOT.BIN",
-        "/dev_hdd0/game/BLUS30443/USRDIR/EBOOT.BIN",
-        "/dev_hdd0/game/NPEA00374/USRDIR/EBOOT.BIN"
+        "/dev_hdd0/game/BLES80608/USRDIR/RELOAD.SELF",
+        "/dev_hdd0/game/BLUS30443/USRDIR/RELOAD.SELF",
+        "/dev_hdd0/game/NPEA00374/USRDIR/RELOAD.SELF"
     };
     size_t i;
     for(i=0;i<sizeof(paths)/sizeof(paths[0]);i++){
         if(file_exists(paths[i])){
             snprintf(library_message,sizeof(library_message),
-                     "Opening multiMAN - select and mount your game");
+                     "Starting multiMAN - mount the selected game there");
             sysProcessExitSpawn2(paths[i],NULL,NULL,NULL,0,1001,
                                  SYS_PROCESS_SPAWN_STACK_SIZE_1M);
             return 0;
         }
     }
     snprintf(library_message,sizeof(library_message),
-             "multiMAN not found - open it from the XMB");
+             "multiMAN RELOAD.SELF not found - check its installation");
     return -1;
 }
 
