@@ -241,7 +241,7 @@ static void library_screen(void){
     /* Compact PlayStation-style square tiles: 8 columns x 3 visible rows. */
     const int cols=8, visible_rows=3;
     const float tile=142.0f, gap_x=22.0f, gap_y=32.0f;
-    const float start_x=269.0f, start_y=175.0f;
+    const float start_x=315.0f, start_y=175.0f;
     static const uint32_t tile_colors[8]={
         0x1768B8FFu,0x6A3BA8FFu,0x168A91FFu,0xA34D36FFu,
         0x3767AFFFu,0x9A6A26FFu,0x397B58FFu,0x76508FFFu
@@ -269,10 +269,10 @@ static void library_screen(void){
                 (idx==game_selected)?0x2B8FE8FFu:base,
                 0x10294AFFu,base,0x07152CFFu);
             /* A clean abstract game-cover mark; real ICON0.PNG artwork can be added next. */
-            rsxkit_ui_rect(x+15,y+15,tile-30,2,0xA8DFFFFFFu);
+            rsxkit_ui_rect(x+15,y+15,tile-30,2,0xA8DFFFFFu);
             rsxkit_ui_text(x+16,y+27,"PS3",1.35f,0xFFFFFFFFu,16);
             rsxkit_ui_text(x+16,y+78,"GAME",0.72f,0xD8EEFFFFu,16);
-            rsxkit_ui_rect(x+15,y+tile-19,tile-30,3,0xA8DFFFFFFu);
+            rsxkit_ui_rect(x+15,y+tile-19,tile-30,3,0xA8DFFFFFu);
             rsxkit_ui_text_fit(x-5,y+tile+8,games[idx].name,0.73f,
                 (idx==game_selected)?0xFFFFFFFFu:0xD6E9FFFFu,tile+10);
         }
