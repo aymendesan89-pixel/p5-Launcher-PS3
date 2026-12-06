@@ -301,7 +301,6 @@ static int open_multiman(void){
      */
     static const char *path=
         "/dev_hdd0/game/BLES80608/USRDIR/RELOAD.SELF";
-    s32 rc;
     if(!file_exists(path)){
         snprintf(library_message,sizeof(library_message),
                  "multiMAN RELOAD.SELF not found");
@@ -309,11 +308,9 @@ static int open_multiman(void){
     }
     snprintf(library_message,sizeof(library_message),
              "Launching multiMAN...");
-    rc=sysProcessExitSpawn2(path,NULL,NULL,NULL,0,1001,
-                            SYS_PROCESS_SPAWN_STACK_SIZE_1M);
-    snprintf(library_message,sizeof(library_message),
-             "multiMAN launch failed: %d",(int)rc);
-    return (int)rc;
+    sysProcessExitSpawn2(path,NULL,NULL,NULL,0,1001,
+                         SYS_PROCESS_SPAWN_STACK_SIZE_1M);
+    return 0;
 }
 
 static void library_screen(void){
