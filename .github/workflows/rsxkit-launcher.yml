@@ -130,3 +130,24 @@ jobs:
           name: p5-rsxkit-launcher-pkg
           path: native-rsxkit/p5-rsxkit-launcher.pkg
           if-no-files-found: error
+
+      - name: Build standalone PS3 text receiver PKG
+        env:
+          PS3DEV: ${{ github.workspace }}/toolchain/ps3dev
+          PSL1GHT: ${{ github.workspace }}/toolchain/psl1ght-sdk
+          RSXKIT_DIR: ${{ github.workspace }}/rsxkit
+        run: |
+          set -euo pipefail
+          export PATH="$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin:$PATH"
+          make -C "$GITHUB_WORKSPACE/native-text-receiver" clean
+          make -C "$GITHUB_WORKSPACE/native-text-receiver" V=1 pkg
+          test -s "$GITHUB_WORKSPACE/native-text-receiver/ps3-text-receiver.pkg"
+          file "$GITHUB_WORKSPACE/native-text-receiver/ps3-text-receiver.pkg"
+          test "$(od -An -tx1 -N4 "$GITHUB_WORKSPACE/native-text-receiver/ps3-text-receiver.pkg" | tr -d ' \n')" = "7f504b47"
+
+      - name: Upload standalone PS3 text receiver PKG
+        uses: actions/upload-artifact@v4
+        with:
+          name: ps3-text-receiver-pkg
+          path: native-text-receiver/ps3-text-receiver.pkg
+          if-no-files-found: error
