@@ -463,7 +463,7 @@ static void translation_screen(void){
         }
     }
     rsxkit_ui_text_fit(250,930,translator_status,0.85f,0xBBD8FFFFu,1400.0f);
-    centered(1015,"D-PAD: SELECT   LEFT/RIGHT: TARGET   X: OPEN / RUN   O: BACK",0.75f,0x8EDBFFFFu);
+    centered(1015,"PHONE: TCP 45454   D-PAD: SELECT   X: OPEN / RUN   O: BACK",0.72f,0x8EDBFFFFu);
     if(!translator_font_ready)
         centered(1050,"SYSTEM FONT UNAVAILABLE - EXTENDED CHARACTERS MAY NOT DISPLAY",0.65f,0xFFCC88FFu);
     else if(!translator_arabic_glyphs)
@@ -539,11 +539,16 @@ int main(void){
         uint32_t p=0;
         sysUtilCheckCallback();
         read_pads(&p);
+        if(screen_mode==4 && !translator_osk_open &&
+           translator_phone_poll(translator_input,sizeof(translator_input))==1){
+            translator_display_output[0]=0;
+            snprintf(translator_status,sizeof(translator_status),"Phone text received - choose Translate");
+        }
         if(welcome_screen){
             if(p&4u)welcome_screen=0;
         }else if(screen_mode==4){
             if(!translator_osk_open){
-                if(p&8u)screen_mode=0;
+                if(p&8u){translator_phone_stop();screen_mode=0;}
                 if(p&1u)translator_action=(translator_action+2)%3;
                 if(p&2u)translator_action=(translator_action+1)%3;
                 if((p&16u)||(p&32u)){
@@ -588,7 +593,13 @@ int main(void){
                     screen_mode=2;
                 }else screen_mode=2;
             }else if((p&4u)&&selected==2)screen_mode=3;
-            else if((p&4u)&&selected==3)screen_mode=4;
+            else if((p&4u)&&selected==3){
+                screen_mode=4;
+                if(translator_phone_start()==0)
+                    snprintf(translator_status,sizeof(translator_status),"Phone link ready - TCP port 45454");
+                else
+                    snprintf(translator_status,sizeof(translator_status),"%s",translator_last_error());
+            }
             else if(p&4u)frame_no++;
         }
         if(!rsxkit_frame_ready())continue;

@@ -2,7 +2,13 @@
 #include "translator.h"
 
 #include <curl/curl.h>
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <net/socket.h>
 #include <net/net.h>
+#include <sys/select.h>
+#include <sys/time.h>
+#include <unistd.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,6 +25,23 @@ typedef struct {
 static int curl_ready = 0;
 static int net_ready = 0;
 static char last_error[160] = "Translator is ready";
+#define PHONE_RECEIVER_PORT 45454
+#define PHONE_RECEIVER_LIMIT 500
+static int phone_listener = -1;
+static int phone_client = -1;
+static char phone_pending[PHONE_RECEIVER_LIMIT + 1];
+static size_t phone_pending_used = 0;
+
+static void phone_close_client(void)
+{
+    if (phone_client >= 0) {
+        shutdown(phone_client, SHUT_RDWR);
+        close(phone_client);
+        phone_client = -1;
+    }
+    phone_pending_used = 0;
+    phone_pending[0] = '\0';
+}
 
 static size_t receive_body(char *ptr, size_t size, size_t count, void *userdata)
 {
@@ -184,8 +207,115 @@ int translator_init(void)
     return 0;
 }
 
+
+int translator_phone_start(void)
+{
+    struct sockaddr_in address;
+    if (phone_listener >= 0) return 0;
+    if (translator_init() != 0) return -1;
+
+    phone_listener = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (phone_listener < 0) {
+        snprintf(last_error, sizeof(last_error), "Phone socket creation failed");
+        return -1;
+    }
+
+    memset(&address, 0, sizeof(address));
+    address.sin_family = AF_INET;
+    address.sin_addr.s_addr = htonl(INADDR_ANY);
+    address.sin_port = htons(PHONE_RECEIVER_PORT);
+    if (bind(phone_listener, (struct sockaddr *)&address, sizeof(address)) < 0) {
+        snprintf(last_error, sizeof(last_error), "Phone link could not bind port %d", PHONE_RECEIVER_PORT);
+        close(phone_listener);
+        phone_listener = -1;
+        return -1;
+    }
+    if (listen(phone_listener, 1) < 0) {
+        snprintf(last_error, sizeof(last_error), "Phone link listen failed");
+        close(phone_listener);
+        phone_listener = -1;
+        return -1;
+    }
+    snprintf(last_error, sizeof(last_error), "Phone link waiting on TCP port %d", PHONE_RECEIVER_PORT);
+    return 0;
+}
+
+int translator_phone_poll(char *output, size_t output_capacity)
+{
+    fd_set readfds;
+    struct timeval timeout;
+    int maxfd = phone_listener;
+    int rc;
+
+    if (phone_listener < 0 || !output || output_capacity < 2) return 0;
+    FD_ZERO(&readfds);
+    FD_SET(phone_listener, &readfds);
+    if (phone_client >= 0) {
+        FD_SET(phone_client, &readfds);
+        if (phone_client > maxfd) maxfd = phone_client;
+    }
+    timeout.tv_sec = 0;
+    timeout.tv_usec = 0;
+    rc = select(maxfd + 1, &readfds, NULL, NULL, &timeout);
+    if (rc <= 0) return 0;
+
+    if (FD_ISSET(phone_listener, &readfds)) {
+        int incoming = accept(phone_listener, NULL, NULL);
+        if (incoming >= 0) {
+            phone_close_client();
+            phone_client = incoming;
+            snprintf(last_error, sizeof(last_error), "Phone connected - waiting for text");
+        }
+    }
+
+    if (phone_client >= 0 && FD_ISSET(phone_client, &readfds)) {
+        char chunk[256];
+        int n = recv(phone_client, chunk, sizeof(chunk), 0);
+        int i;
+        if (n <= 0) {
+            phone_close_client();
+            snprintf(last_error, sizeof(last_error), "Phone disconnected - listening");
+            return 0;
+        }
+        for (i = 0; i < n; ++i) {
+            unsigned char ch = (unsigned char)chunk[i];
+            if (ch == '\r') continue;
+            if (ch == '\n') {
+                size_t copy = phone_pending_used;
+                if (copy >= output_capacity) copy = output_capacity - 1;
+                memcpy(output, phone_pending, copy);
+                output[copy] = '\0';
+                phone_pending_used = 0;
+                phone_pending[0] = '\0';
+                if (output[0]) {
+                    snprintf(last_error, sizeof(last_error), "Text received from phone");
+                    return 1;
+                }
+            } else if (phone_pending_used < PHONE_RECEIVER_LIMIT) {
+                phone_pending[phone_pending_used++] = (char)ch;
+                phone_pending[phone_pending_used] = '\0';
+            } else {
+                phone_pending_used = 0;
+                phone_pending[0] = '\0';
+                snprintf(last_error, sizeof(last_error), "Phone message too long - limit 500 bytes");
+            }
+        }
+    }
+    return 0;
+}
+
+void translator_phone_stop(void)
+{
+    phone_close_client();
+    if (phone_listener >= 0) {
+        close(phone_listener);
+        phone_listener = -1;
+    }
+}
+
 void translator_shutdown(void)
 {
+    translator_phone_stop();
     if (curl_ready) {
         curl_global_cleanup();
         curl_ready = 0;
