@@ -577,13 +577,13 @@ int main(void){
         }else if(screen_mode==2){
             if(p&8u)screen_mode=0;
         }else if(screen_mode==1){
-            int row=game_selected/6, col=game_selected%6;
+            int row=game_selected/8, col=game_selected%8;
             if(p&16u){ if(col>0)game_selected--; }
-            if(p&32u){ if(col<5 && game_selected+1<game_count)game_selected++; }
+            if(p&32u){ if(col<7 && game_selected+1<game_count)game_selected++; }
             if(p&1u){ if(row>0)game_selected-=6; }
             if(p&2u){ if(game_selected+6<game_count)game_selected+=6; }
-            if(game_selected/6<game_scroll)game_scroll=game_selected/6;
-            if(game_selected/6>=game_scroll+3)game_scroll=game_selected/6-2;
+            if(game_selected/8<game_scroll)game_scroll=game_selected/8;
+            if(game_selected/8>=game_scroll+3)game_scroll=game_selected/8-2;
             if(p&8u)screen_mode=0;
             if((p&4u)&&game_count>0){
                 sysProcessExitSpawn2(games[game_selected].eboot,NULL,NULL,NULL,0,1001,SYS_PROCESS_SPAWN_STACK_SIZE_1M);
