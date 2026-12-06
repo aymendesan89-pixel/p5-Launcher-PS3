@@ -2,7 +2,7 @@ name: RSXKit launcher integration build
 
 on:
   push:
-    branches: [ rsxkit-launcher-integration, ps5-premium-v2, ps5-user-hub-1080p, ai-translator-integration ]
+    branches: [ rsxkit-launcher-integration, ps5-premium-v2, ps5-user-hub-1080p, ai-translator-integration, fix/translator-lazy-network ]
   workflow_dispatch:
 
 permissions:
