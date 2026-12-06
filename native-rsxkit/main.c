@@ -289,7 +289,8 @@ static void library_screen(void){
     rsxkit_ui_rect(645,1004,115,4,0x8EDBFFFFu);
     rsxkit_ui_text(1050,965,"SETTINGS",1.0f,0xBBD8FFFFu,24);
     rsxkit_ui_text(1490,965,"ABOUT",1.0f,0xBBD8FFFFu,16);
-    rsxkit_ui_text(650,1030,"D-PAD: MOVE    X: PLAY    O: HOME",0.72f,0x9EDBFFFFu,40);
+    rsxkit_ui_text(650,1030,"D-PAD: MOVE    X: MULTIMAN GUIDE    O: HOME",0.72f,0x9EDBFFFFu,40);
+    rsxkit_ui_text_fit(250,875,library_message,0.72f,0xBBD8FFFFu,1400.0f);
 }
 
 
@@ -637,8 +638,9 @@ int main(void){
             if(game_selected/8>=game_scroll+3)game_scroll=game_selected/8-2;
             if(p&8u)screen_mode=0;
             if((p&4u)&&game_count>0){
-                sysProcessExitSpawn2(games[game_selected].eboot,NULL,NULL,NULL,0,1001,SYS_PROCESS_SPAWN_STACK_SIZE_1M);
-                snprintf(library_message,sizeof(library_message),"Could not launch this item directly");
+                snprintf(library_message,sizeof(library_message),
+                    "Open multiMAN, mount %s, return to XMB and start its disc icon",
+                    games[game_selected].name);
             }
         }else{
             if(p&16u)selected=(selected+3)%4;
