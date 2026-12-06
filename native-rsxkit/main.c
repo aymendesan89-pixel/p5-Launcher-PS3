@@ -307,8 +307,10 @@ static int webman_play_selected(void){
         return -1;
     }
     root=games[game_selected].root;
-    escaped=curl_easy_escape(NULL,root,0);
-    if(!escaped){snprintf(library_message,sizeof(library_message),"Path encoding failed - use multiMAN");return -1;}
+    curl=curl_easy_init();
+    if(!curl){snprintf(library_message,sizeof(library_message),"webMAN request unavailable");return -1;}
+    escaped=curl_easy_escape(curl,root,0);
+    if(!escaped){curl_easy_cleanup(curl);snprintf(library_message,sizeof(library_message),"Path encoding failed - use multiMAN");return -1;}
     for(p=escaped;*p;p++){
         if(p[0]=='%' && p[1]=='2' && (p[2]=='F'||p[2]=='f')){
             p[0]='/';memmove(p+1,p+3,strlen(p+3)+1);
@@ -318,8 +320,6 @@ static int webman_play_selected(void){
     if(snprintf(url,sizeof(url),"http://127.0.0.1/play.ps3/%s",escaped)>=(int)sizeof(url)){
         curl_free(escaped);snprintf(library_message,sizeof(library_message),"Game path too long");return -1;
     }
-    curl=curl_easy_init();
-    if(!curl){curl_free(escaped);snprintf(library_message,sizeof(library_message),"webMAN request unavailable");return -1;}
     curl_easy_setopt(curl,CURLOPT_URL,url);
     curl_easy_setopt(curl,CURLOPT_CONNECTTIMEOUT,2L);
     curl_easy_setopt(curl,CURLOPT_TIMEOUT,4L);
