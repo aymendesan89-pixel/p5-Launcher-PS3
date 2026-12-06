@@ -473,10 +473,10 @@ static void translation_screen(void){
         rsxkit_ui_text(250,575,"Your translated text will appear here.",1.0f,0xBBD8FFFFu,64);
     }
     {
-        const char *labels[3]={"ENTER TEXT","CHANGE TARGET","TRANSLATE"};
+        const char *labels[4]={"ENTER TEXT","CHANGE TARGET","TRANSLATE","CONNECT PHONE"};
         int i;
-        for(i=0;i<3;i++){
-            float x=270.0f+(float)i*500.0f;
+        for(i=0;i<4;i++){
+            float x=90.0f+(float)i*455.0f;
             uint32_t col=(translator_action==i)?0x1768BBDCu:0x07152CE8u;
             rsxkit_ui_rect(x,825,420,76,col);
             if(translator_action==i)rsxkit_ui_rect(x,825,420,4,0x8EDBFFFFu);
@@ -484,7 +484,7 @@ static void translation_screen(void){
         }
     }
     rsxkit_ui_text_fit(250,930,translator_status,0.85f,0xBBD8FFFFu,1400.0f);
-    centered(1015,"PHONE: TCP 45454   D-PAD: SELECT   X: OPEN / RUN   O: BACK",0.72f,0x8EDBFFFFu);
+    centered(1015,"PHONE: TCP 45454   SELECT CONNECT PHONE TO START   O: BACK",0.72f,0x8EDBFFFFu);
     if(!translator_font_ready)
         centered(1050,"SYSTEM FONT UNAVAILABLE - EXTENDED CHARACTERS MAY NOT DISPLAY",0.65f,0xFFCC88FFu);
     else if(!translator_arabic_glyphs)
@@ -595,8 +595,8 @@ int main(void){
         }else if(screen_mode==4){
             if(!translator_osk_open){
                 if(p&8u){translator_phone_stop();screen_mode=0;}
-                if(p&1u)translator_action=(translator_action+2)%3;
-                if(p&2u)translator_action=(translator_action+1)%3;
+                if(p&1u)translator_action=(translator_action+3)%4;
+                if(p&2u)translator_action=(translator_action+1)%4;
                 if((p&16u)||(p&32u)){
                     if(translator_action==1){
                         if(p&16u)translator_target=(translator_target+TRANSLATOR_LANG_COUNT-1)%TRANSLATOR_LANG_COUNT;
@@ -609,7 +609,11 @@ int main(void){
                 if(p&4u){
                     if(translator_action==0)translator_open_keyboard();
                     else if(translator_action==1)translator_target=(translator_target+1)%TRANSLATOR_LANG_COUNT;
-                    else translator_run();
+                    else if(translator_action==2)translator_run();
+                    else if(translator_phone_start()==0)
+                        snprintf(translator_status,sizeof(translator_status),"Phone link ready - TCP port 45454");
+                    else
+                        snprintf(translator_status,sizeof(translator_status),"%s",translator_last_error());
                 }
             }
         }else if(screen_mode==2){
@@ -650,10 +654,8 @@ int main(void){
             }else if((p&4u)&&selected==2)screen_mode=3;
             else if((p&4u)&&selected==3){
                 screen_mode=4;
-                if(translator_phone_start()==0)
-                    snprintf(translator_status,sizeof(translator_status),"Phone link ready - TCP port 45454");
-                else
-                    snprintf(translator_status,sizeof(translator_status),"%s",translator_last_error());
+                translator_action=0;
+                snprintf(translator_status,sizeof(translator_status),"Translator opened - choose Connect Phone when ready");
             }
             else if(p&4u)frame_no++;
         }
