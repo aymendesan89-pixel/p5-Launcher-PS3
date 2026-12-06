@@ -602,8 +602,8 @@ int main(void){
                         if(p&16u)translator_target=(translator_target+TRANSLATOR_LANG_COUNT-1)%TRANSLATOR_LANG_COUNT;
                         if(p&32u)translator_target=(translator_target+1)%TRANSLATOR_LANG_COUNT;
                     }else{
-                        if(p&16u)translator_action=(translator_action+2)%3;
-                        if(p&32u)translator_action=(translator_action+1)%3;
+                        if(p&16u)translator_action=(translator_action+3)%4;
+                        if(p&32u)translator_action=(translator_action+1)%4;
                     }
                 }
                 if(p&4u){
