@@ -6,6 +6,8 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include <curl/curl.h>
+#include "png_cover.h"
 #include <sys/process.h>
 #include <sys/file.h>
 #include <sysutil/sysutil.h>
@@ -36,10 +38,13 @@ static int setting_glow=1;
 static int setting_labels=1;
 static int setting_animations=1;
 #define MAX_GAMES 64
-typedef struct { char name[64]; char eboot[256]; } GameEntry;
+typedef struct { char name[64]; char eboot[256]; char root[256]; char icon0[320]; } GameEntry;
 static GameEntry games[MAX_GAMES];
 static int game_count=0, game_selected=0, game_scroll=0;
 static char library_message[96]="";
+static int cover_page_loaded=-1;
+static uint8_t *cover_atlas=NULL;
+static int cover_atlas_ready=0;
 static char translator_input[512]="";
 static char translator_output[2048]="";
 static char translator_status[128]="Press X to enter text";
@@ -201,7 +206,7 @@ static int file_exists(const char *path){
     sysFSStat st;
     return sysLv2FsStat(path,&st)==0 && st.st_size>0;
 }
-static void add_game(const char *name,const char *eboot){
+static void add_game(const char *name,const char *eboot,const char *root,const char *icon0){
     int i;
     if(game_count>=MAX_GAMES || !file_exists(eboot))return;
     for(i=0;i<game_count;i++) if(strcmp(games[i].eboot,eboot)==0)return;
@@ -209,6 +214,10 @@ static void add_game(const char *name,const char *eboot){
     games[game_count].name[sizeof(games[game_count].name)-1]=0;
     strncpy(games[game_count].eboot,eboot,sizeof(games[game_count].eboot)-1);
     games[game_count].eboot[sizeof(games[game_count].eboot)-1]=0;
+    strncpy(games[game_count].root,root,sizeof(games[game_count].root)-1);
+    games[game_count].root[sizeof(games[game_count].root)-1]=0;
+    strncpy(games[game_count].icon0,icon0,sizeof(games[game_count].icon0)-1);
+    games[game_count].icon0[sizeof(games[game_count].icon0)-1]=0;
     game_count++;
 }
 static void scan_game_root(const char *root,int installed_layout){
@@ -217,7 +226,7 @@ static void scan_game_root(const char *root,int installed_layout){
     sysFSDirent ent;
     if(sysLv2FsOpenDir(root,&fd)!=0)return;
     for(;;){
-        char base[256],candidate[320];
+        char base[256],candidate[320],icon0[320];
         bytes=sizeof(ent);
         memset(&ent,0,sizeof(ent));
         if(sysLv2FsReadDir(fd,&ent,&bytes)!=0 || bytes==0)break;
@@ -225,10 +234,12 @@ static void scan_game_root(const char *root,int installed_layout){
         if(snprintf(base,sizeof(base),"%s/%s",root,ent.d_name)>=(int)sizeof(base))continue;
         if(installed_layout){
             if(snprintf(candidate,sizeof(candidate),"%s/USRDIR/EBOOT.BIN",base)>=(int)sizeof(candidate))continue;
+            if(snprintf(icon0,sizeof(icon0),"%s/ICON0.PNG",base)>=(int)sizeof(icon0))continue;
         }else{
             if(snprintf(candidate,sizeof(candidate),"%s/PS3_GAME/USRDIR/EBOOT.BIN",base)>=(int)sizeof(candidate))continue;
+            if(snprintf(icon0,sizeof(icon0),"%s/PS3_GAME/ICON0.PNG",base)>=(int)sizeof(icon0))continue;
         }
-        add_game(ent.d_name,candidate);
+        add_game(ent.d_name,candidate,base,icon0);
     }
     sysLv2FsCloseDir(fd);
 }
@@ -236,15 +247,100 @@ static void scan_games(void){
     game_count=0; game_selected=0; game_scroll=0;
     scan_game_root("/dev_hdd0/GAMES",0);
     scan_game_root("/dev_hdd0/game",1);
-    add_game("DISC GAME","/dev_bdvd/PS3_GAME/USRDIR/EBOOT.BIN");
+    add_game("DISC GAME","/dev_bdvd/PS3_GAME/USRDIR/EBOOT.BIN","/dev_bdvd","/dev_bdvd/PS3_GAME/ICON0.PNG");
+    cover_page_loaded=-1;
     if(game_count==0)strncpy(library_message,"No supported games found",sizeof(library_message)-1);
     else snprintf(library_message,sizeof(library_message),"%d items found",game_count);
 }
+
+static int load_cover_page(void){
+    uint8_t *atlas;
+    int i, loaded=0;
+    if(game_count<=0){cover_atlas_ready=0;cover_page_loaded=game_scroll;return -1;}
+    atlas=(uint8_t*)malloc(320u*448u*4u);
+    if(!atlas){cover_atlas_ready=0;return -1;}
+    memset(atlas,0,320u*448u*4u);
+    for(i=0;i<16;i++){
+        int idx=game_scroll*8+i;
+        uint8_t *rgba=NULL;
+        uint32_t w=0,h=0,x,y;
+        if(idx>=game_count)break;
+        if(png_cover_load_rgba(games[idx].icon0,&rgba,&w,&h)==0 && rgba && w && h){
+            for(y=0;y<112;y++)for(x=0;x<80;x++){
+                uint32_t sx=(x*w)/80u, sy=(y*h)/112u;
+                memcpy(atlas+(((uint32_t)(i/4)*112u+y)*320u+((uint32_t)(i%4)*80u+x))*4u,
+                       rgba+((sy*w+sx)*4u),4u);
+            }
+            loaded++;
+            free(rgba);
+        }else{
+            uint32_t color=0x174B80FFu+(uint32_t)(i*0x00050900u);
+            uint32_t px,py;
+            for(py=0;py<112;py++)for(px=0;px<80;px++){
+                uint8_t *q=atlas+(((uint32_t)(i/4)*112u+py)*320u+((uint32_t)(i%4)*80u+px))*4u;
+                q[0]=(uint8_t)(color>>24);q[1]=(uint8_t)(color>>16);q[2]=(uint8_t)(color>>8);q[3]=255;
+            }
+        }
+    }
+    if(rsxkit_ui_image_set(2,atlas,320,448)==RSXKIT_OK){
+        if(cover_atlas)free(cover_atlas);
+        cover_atlas=atlas;cover_atlas_ready=(loaded>0);
+        cover_page_loaded=game_scroll;
+        return loaded;
+    }
+    free(atlas);cover_atlas_ready=0;cover_page_loaded=game_scroll;
+    return -1;
+}
+static size_t webman_discard_body(char *ptr,size_t size,size_t nmemb,void *userdata){
+    (void)ptr;(void)userdata;return size*nmemb;
+}
+static int webman_play_selected(void){
+    CURL *curl=NULL;
+    CURLcode rc;
+    char *escaped=NULL,*p;
+    char url[1024];
+    long http_code=0;
+    const char *root;
+    if(game_selected<0 || game_selected>=game_count)return -1;
+    if(translator_init()!=0){
+        snprintf(library_message,sizeof(library_message),"webMAN unavailable - use multiMAN");
+        return -1;
+    }
+    root=games[game_selected].root;
+    escaped=curl_easy_escape(NULL,root,0);
+    if(!escaped){snprintf(library_message,sizeof(library_message),"Path encoding failed - use multiMAN");return -1;}
+    for(p=escaped;*p;p++){
+        if(p[0]=='%' && p[1]=='2' && (p[2]=='F'||p[2]=='f')){
+            p[0]='/';memmove(p+1,p+3,strlen(p+3)+1);
+        }
+    }
+    while(*escaped=='/')memmove(escaped,escaped+1,strlen(escaped));
+    if(snprintf(url,sizeof(url),"http://127.0.0.1/play.ps3/%s",escaped)>=(int)sizeof(url)){
+        curl_free(escaped);snprintf(library_message,sizeof(library_message),"Game path too long");return -1;
+    }
+    curl=curl_easy_init();
+    if(!curl){curl_free(escaped);snprintf(library_message,sizeof(library_message),"webMAN request unavailable");return -1;}
+    curl_easy_setopt(curl,CURLOPT_URL,url);
+    curl_easy_setopt(curl,CURLOPT_CONNECTTIMEOUT,2L);
+    curl_easy_setopt(curl,CURLOPT_TIMEOUT,4L);
+    curl_easy_setopt(curl,CURLOPT_NOSIGNAL,1L);
+    curl_easy_setopt(curl,CURLOPT_WRITEFUNCTION,webman_discard_body);
+    rc=curl_easy_perform(curl);
+    if(rc==CURLE_OK)curl_easy_getinfo(curl,CURLINFO_RESPONSE_CODE,&http_code);
+    curl_easy_cleanup(curl);curl_free(escaped);
+    if(rc==CURLE_OK && http_code>=200 && http_code<400){
+        snprintf(library_message,sizeof(library_message),"webMAN request sent - start Disc icon in XMB");
+        return 0;
+    }
+    snprintf(library_message,sizeof(library_message),"webMAN not detected - mount this game in multiMAN");
+    return -1;
+}
+
 static void library_screen(void){
     int i;
-    /* Compact PlayStation-style square tiles: 8 columns x 3 visible rows. */
-    const int cols=8, visible_rows=3;
-    const float tile=142.0f, gap_x=22.0f, gap_y=32.0f;
+    /* PS5-style cover grid: 8 columns x 2 rows; 16 real ICON0 covers in one atlas. */
+    const int cols=8, visible_rows=2;
+    const float tile=142.0f, tile_h=198.0f, gap_x=22.0f, gap_y=42.0f;
     const float start_x=315.0f, start_y=175.0f;
     static const uint32_t tile_colors[8]={
         0x1768B8FFu,0x6A3BA8FFu,0x168A91FFu,0xA34D36FFu,
@@ -261,23 +357,23 @@ static void library_screen(void){
             int idx=game_scroll*cols+i;
             int col=i%cols, row=i/cols;
             float x=start_x+(float)col*(tile+gap_x);
-            float y=start_y+(float)row*(tile+tile*0.31f+gap_y);
+            float y=start_y+(float)row*(tile_h+gap_y);
             uint32_t base=tile_colors[idx%8];
             if(idx>=game_count)break;
             if(idx==game_selected){
                 rsxkit_ui_rect(x-6,y-6,tile+12,tile+12,0xA6E8FFFFu);
                 rsxkit_ui_rect(x-2,y-2,tile+4,tile+4,0xFFFFFFFFu);
             }
-            rsxkit_ui_rect(x,y,tile,tile,0x061126FFu);
-            rsxkit_ui_gradient(x+3,y+3,tile-6,tile-6,
-                (idx==game_selected)?0x2B8FE8FFu:base,
-                0x10294AFFu,base,0x07152CFFu);
-            /* A clean abstract game-cover mark; real ICON0.PNG artwork can be added next. */
-            rsxkit_ui_rect(x+15,y+15,tile-30,2,0xA8DFFFFFu);
-            rsxkit_ui_text(x+16,y+27,"PS3",1.35f,0xFFFFFFFFu,16);
-            rsxkit_ui_text(x+16,y+78,"GAME",0.72f,0xD8EEFFFFu,16);
-            rsxkit_ui_rect(x+15,y+tile-19,tile-30,3,0xA8DFFFFFu);
-            if(setting_labels)rsxkit_ui_text_fit(x-5,y+tile+8,games[idx].name,0.73f,
+            rsxkit_ui_rect(x,y,tile,tile_h,0x061126FFu);
+            if(cover_atlas_ready){
+                int atlas_x=(i%4)*80, atlas_y=(i/4)*112;
+                rsxkit_ui_image_part(2,x,y,tile,tile_h,(float)atlas_x,(float)atlas_y,80.0f,112.0f,0xFFFFFFFFu);
+            }else{
+                rsxkit_ui_gradient(x+3,y+3,tile-6,tile_h-6,(idx==game_selected)?0x2B8FE8FFu:base,0x10294AFFu,base,0x07152CFFu);
+                rsxkit_ui_text(x+16,y+27,"PS3",1.35f,0xFFFFFFFFu,16);
+                rsxkit_ui_text(x+16,y+78,"GAME",0.72f,0xD8EEFFFFu,16);
+            }
+            if(setting_labels)rsxkit_ui_text_fit(x-5,y+tile_h+8,games[idx].name,0.73f,
                 (idx==game_selected)?0xFFFFFFFFu:0xD6E9FFFFu,tile+10);
         }
     }
@@ -289,7 +385,7 @@ static void library_screen(void){
     rsxkit_ui_rect(645,1004,115,4,0x8EDBFFFFu);
     rsxkit_ui_text(1050,965,"SETTINGS",1.0f,0xBBD8FFFFu,24);
     rsxkit_ui_text(1490,965,"ABOUT",1.0f,0xBBD8FFFFu,16);
-    rsxkit_ui_text(650,1030,"D-PAD: MOVE    X: MULTIMAN GUIDE    O: HOME",0.72f,0x9EDBFFFFu,40);
+    rsxkit_ui_text(650,1030,"D-PAD: MOVE    X: PLAY    O: HOME",0.72f,0x9EDBFFFFu,40);
     rsxkit_ui_text_fit(250,875,library_message,0.72f,0xBBD8FFFFu,1400.0f);
 }
 
@@ -635,13 +731,9 @@ int main(void){
             if(p&1u){ if(row>0)game_selected-=8; }
             if(p&2u){ if(game_selected+8<game_count)game_selected+=8; }
             if(game_selected/8<game_scroll)game_scroll=game_selected/8;
-            if(game_selected/8>=game_scroll+3)game_scroll=game_selected/8-2;
+            if(game_selected/8>=game_scroll+2)game_scroll=game_selected/8-1;
             if(p&8u)screen_mode=0;
-            if((p&4u)&&game_count>0){
-                snprintf(library_message,sizeof(library_message),
-                    "Open multiMAN, mount %s, return to XMB and start its disc icon",
-                    games[game_selected].name);
-            }
+            if((p&4u)&&game_count>0)webman_play_selected();
         }else{
             if(p&16u)selected=(selected+3)%4;
             if(p&32u)selected=(selected+1)%4;
@@ -661,6 +753,7 @@ int main(void){
             }
             else if(p&4u)frame_no++;
         }
+        if(screen_mode==1 && game_count>0 && cover_page_loaded!=game_scroll)load_cover_page();
         if(!rsxkit_frame_ready())continue;
         rsxkit_frame_begin(0x020817u);
         rsxkit_ui_begin(W,H);
@@ -669,6 +762,7 @@ int main(void){
         rsxkit_frame_end();
         frame_no++;
     }
+    if(cover_atlas)free(cover_atlas);
     translator_shutdown();
     if(translator_font_ready){
         rsxkit_ui_font(NULL);
