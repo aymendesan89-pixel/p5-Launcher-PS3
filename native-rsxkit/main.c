@@ -31,6 +31,10 @@ static int wallpaper_ready=0;
 static int atlas_ready=0;
 static int welcome_screen=1;
 static int screen_mode=0;
+static int settings_selected=0;
+static int setting_glow=1;
+static int setting_labels=1;
+static int setting_animations=1;
 #define MAX_GAMES 64
 typedef struct { char name[64]; char eboot[256]; } GameEntry;
 static GameEntry games[MAX_GAMES];
@@ -273,7 +277,7 @@ static void library_screen(void){
             rsxkit_ui_text(x+16,y+27,"PS3",1.35f,0xFFFFFFFFu,16);
             rsxkit_ui_text(x+16,y+78,"GAME",0.72f,0xD8EEFFFFu,16);
             rsxkit_ui_rect(x+15,y+tile-19,tile-30,3,0xA8DFFFFFu);
-            rsxkit_ui_text_fit(x-5,y+tile+8,games[idx].name,0.73f,
+            if(setting_labels)rsxkit_ui_text_fit(x-5,y+tile+8,games[idx].name,0.73f,
                 (idx==game_selected)?0xFFFFFFFFu:0xD6E9FFFFu,tile+10);
         }
     }
@@ -418,15 +422,24 @@ static void translator_make_display_text(const char *src,char *dst,size_t cap){
     }
 }
 static void settings_screen(void){
+    const char *names[3]={"SELECTION GLOW","GAME NAME LABELS","HOME ANIMATION"};
+    int values[3]={setting_glow,setting_labels,setting_animations};
+    int i;
     background();
-    centered(170,"PS3 SYSTEM SETTINGS",2.3f,0xFFFFFFFFu);
-    centered(285,"Press the PS button on your controller to open the PS3 XMB",1.05f,0xD6E9FFFFu);
-    centered(350,"Then choose Settings > System Settings",1.15f,0x8EDBFFFFu);
-    rsxkit_ui_rect(300,445,1320,3,0x55B8FFFFu);
-    centered(520,"GAME TRANSLATION",1.8f,0xFFFFFFFFu);
-    centered(600,"Arabic auto-translation is not available in this build yet.",0.95f,0xD6E9FFFFu);
-    centered(660,"It needs on-screen text recognition and a game overlay.",0.9f,0xBBD8FFFFu);
-    centered(850,"PRESS O TO RETURN",1.0f,0x8EDBFFFFu);
+    centered(105,"LAUNCHER SETTINGS",2.35f,0xFFFFFFFFu);
+    centered(160,"Use UP / DOWN to select, X to change, O to return",0.9f,0xBBD8FFFFu);
+    for(i=0;i<3;i++){
+        float y=285.0f+(float)i*150.0f;
+        uint32_t panel=(i==settings_selected)?0x1768BBDCu:0x07152CE8u;
+        rsxkit_ui_rect(390,y,1140,105,panel);
+        if(i==settings_selected)rsxkit_ui_rect(390,y,7,105,0x8EDBFFFFu);
+        rsxkit_ui_text(435,y+34,names[i],1.05f,0xFFFFFFFFu,32);
+        rsxkit_ui_rect(1280,y+25,190,55,values[i]?0x167B62FFu:0x713C48FFu);
+        rsxkit_ui_text(1330,y+42,values[i]?"ON":"OFF",0.95f,0xFFFFFFFFu,16);
+    }
+    rsxkit_ui_rect(390,790,1140,3,0x55B8FFFFu);
+    centered(850,"SETTINGS ARE APPLIED IMMEDIATELY",0.9f,0x8EDBFFFFu);
+    centered(930,"O: BACK",0.9f,0xBBD8FFFFu);
 }
 static void translation_screen(void){
     background();
@@ -484,6 +497,31 @@ static void store_unavailable_screen(void){
     centered(505,"Install or restore the official Store app, then try again",0.82f,0xFFFFFFFFu);
     centered(850,"PRESS O TO RETURN",1.0f,0x8EDBFFFFu);
 }
+static void draw_home_icon(int kind,float cx,float cy){
+    uint32_t c=0xE8F6FFFFu;
+    if(kind==0){
+        rsxkit_ui_rect(cx-62,cy-35,124,70,c);
+        rsxkit_ui_rect(cx-43,cy-8,38,8,0x1768B8FFu);
+        rsxkit_ui_rect(cx-28,cy-23,8,38,0x1768B8FFu);
+        rsxkit_ui_rect(cx+27,cy-17,12,12,0x1768B8FFu);
+        rsxkit_ui_rect(cx+45,cy+3,12,12,0x1768B8FFu);
+    }else if(kind==1){
+        rsxkit_ui_rect(cx-48,cy-38,96,76,c);
+        rsxkit_ui_rect(cx-58,cy-45,116,9,0x8EDBFFFFu);
+        rsxkit_ui_rect(cx-38,cy-20,76,6,0x1768B8FFu);
+        rsxkit_ui_rect(cx-28,cy+5,56,6,0x1768B8FFu);
+    }else if(kind==2){
+        rsxkit_ui_rect(cx-10,cy-57,20,114,c);
+        rsxkit_ui_rect(cx-57,cy-10,114,20,c);
+        rsxkit_ui_rect(cx-36,cy-36,72,72,0x1768B8FFu);
+        rsxkit_ui_rect(cx-16,cy-16,32,32,c);
+    }else{
+        rsxkit_ui_rect(cx-58,cy-38,116,70,c);
+        rsxkit_ui_rect(cx-38,cy+32,22,18,c);
+        rsxkit_ui_rect(cx-35,cy-15,70,6,0x1768B8FFu);
+        rsxkit_ui_rect(cx-35,cy+4,52,6,0x1768B8FFu);
+    }
+}
 static void home(void){
     static const char *titles[4]={"GAME LIBRARY","STORE","SETTINGS","TRANSLATION"};
     int i;
@@ -491,13 +529,12 @@ static void home(void){
     arabic_part(0,260,320,48,770,62,380,58);
     centered(160,"ASTRO BOT",3.3f,0xFFFFFFFFu);
     centered(225,"PS5 PREMIUM V",1.35f,0xD6E9FFFFu);
-
     for(i=0;i<4;i++){
         float cx=240.0f+(float)i*480.0f;
         float card_x=cx-180.0f;
         uint32_t panel=(i==selected)?0x1768BBDCu:0x07152CB8u;
         rsxkit_ui_rect(card_x,385,360,340,panel);
-        if(i==selected){
+        if(i==selected && setting_glow){
             rsxkit_ui_rect(card_x,385,360,5,0x8EDBFFFFu);
             rsxkit_ui_rect(card_x,720,360,5,0x8EDBFFFFu);
             rsxkit_ui_rect(card_x,385,5,340,0x8EDBFFFFu);
@@ -507,10 +544,11 @@ static void home(void){
             if(i==0)rsxkit_ui_image_part(1,cx-76,435,152,152,0,0,96,96,0xFFFFFFFFu);
             else if(i==2)rsxkit_ui_image_part(1,cx-76,435,152,152,112,0,96,112,0xFFFFFFFFu);
             else rsxkit_ui_image_part(1,cx-76,435,152,152,224,0,96,96,0xFFFFFFFFu);
-            if(i==0)arabic_part(0,112,320,42,cx-170,625,340,58);
-            else if(i==2)arabic_part(0,162,320,42,cx-170,625,340,58);
-            else arabic_part(0,212,320,42,cx-170,625,340,58);
-        }else{
+        }else draw_home_icon(i,cx,510);
+        if(i==0)arabic_part(0,112,320,42,cx-170,625,340,58);
+        else if(i==2)arabic_part(0,162,320,42,cx-170,625,340,58);
+        else if(i==3)arabic_part(0,212,320,42,cx-170,625,340,58);
+        else {
             float tw=rsxkit_ui_text_width(titles[i],1.5f);
             rsxkit_ui_text(cx-tw*0.5f,650,titles[i],1.25f,0xFFFFFFFFu,32);
         }
@@ -576,6 +614,15 @@ int main(void){
             }
         }else if(screen_mode==2){
             if(p&8u)screen_mode=0;
+        }else if(screen_mode==3){
+            if(p&8u)screen_mode=0;
+            if(p&1u)settings_selected=(settings_selected+2)%3;
+            if(p&2u)settings_selected=(settings_selected+1)%3;
+            if(p&4u){
+                if(settings_selected==0)setting_glow=!setting_glow;
+                else if(settings_selected==1)setting_labels=!setting_labels;
+                else setting_animations=!setting_animations;
+            }
         }else if(screen_mode==1){
             int row=game_selected/8, col=game_selected%8;
             if(p&16u){ if(col>0)game_selected--; }
