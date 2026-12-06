@@ -694,7 +694,7 @@ int main(void){
             if(game_selected/8<game_scroll)game_scroll=game_selected/8;
             if(game_selected/8>=game_scroll+2)game_scroll=game_selected/8-1;
             if(p&8u)screen_mode=0;
-            if((p&4u)&&game_count>0)webman_play_selected();
+            if((p&4u)&&game_count>0)open_multiman();
         }else{
             if(p&16u)selected=(selected+3)%4;
             if(p&32u)selected=(selected+1)%4;
