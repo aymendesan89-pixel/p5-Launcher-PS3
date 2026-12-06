@@ -296,26 +296,20 @@ static size_t webman_discard_body(char *ptr,size_t size,size_t nmemb,void *userd
 }
 static int open_multiman(void){
     /*
-     * multiMAN's installed launcher is RELOAD.SELF (not EBOOT.BIN).
-     * Try common title IDs. If no executable exists, stay in this app.
+     * Use the confirmed multiMAN installation shown on the user's PS3.
+     * EBOOT.BIN is the XMB application entry point in this installation.
      */
-    static const char *paths[]={
-        "/dev_hdd0/game/BLES80608/USRDIR/RELOAD.SELF",
-        "/dev_hdd0/game/BLUS30443/USRDIR/RELOAD.SELF",
-        "/dev_hdd0/game/NPEA00374/USRDIR/RELOAD.SELF"
-    };
-    size_t i;
-    for(i=0;i<sizeof(paths)/sizeof(paths[0]);i++){
-        if(file_exists(paths[i])){
-            snprintf(library_message,sizeof(library_message),
-                     "Starting multiMAN - mount the selected game there");
-            sysProcessExitSpawn2(paths[i],NULL,NULL,NULL,0,1001,
-                                 SYS_PROCESS_SPAWN_STACK_SIZE_1M);
-            return 0;
-        }
+    static const char *path=
+        "/dev_hdd0/game/BLES80608/USRDIR/EBOOT.BIN";
+    if(file_exists(path)){
+        snprintf(library_message,sizeof(library_message),
+                 "Starting multiMAN - mount your game there");
+        sysProcessExitSpawn2(path,NULL,NULL,NULL,0,1001,
+                             SYS_PROCESS_SPAWN_STACK_SIZE_1M);
+        return 0;
     }
     snprintf(library_message,sizeof(library_message),
-             "multiMAN RELOAD.SELF not found - check its installation");
+             "multiMAN EBOOT.BIN not found in BLES80608");
     return -1;
 }
 
