@@ -296,21 +296,24 @@ static size_t webman_discard_body(char *ptr,size_t size,size_t nmemb,void *userd
 }
 static int open_multiman(void){
     /*
-     * Use the confirmed multiMAN installation shown on the user's PS3.
-     * EBOOT.BIN is the XMB application entry point in this installation.
+     * multiMAN's documented homebrew return/launch entry is RELOAD.SELF.
+     * Do not spawn the XMB EBOOT.BIN from inside another running title.
      */
     static const char *path=
-        "/dev_hdd0/game/BLES80608/USRDIR/EBOOT.BIN";
-    if(file_exists(path)){
+        "/dev_hdd0/game/BLES80608/USRDIR/RELOAD.SELF";
+    s32 rc;
+    if(!file_exists(path)){
         snprintf(library_message,sizeof(library_message),
-                 "Starting multiMAN - mount your game there");
-        sysProcessExitSpawn2(path,NULL,NULL,NULL,0,1001,
-                             SYS_PROCESS_SPAWN_STACK_SIZE_1M);
-        return 0;
+                 "multiMAN RELOAD.SELF not found");
+        return -1;
     }
     snprintf(library_message,sizeof(library_message),
-             "multiMAN EBOOT.BIN not found in BLES80608");
-    return -1;
+             "Launching multiMAN...");
+    rc=sysProcessExitSpawn2(path,NULL,NULL,NULL,0,1001,
+                            SYS_PROCESS_SPAWN_STACK_SIZE_1M);
+    snprintf(library_message,sizeof(library_message),
+             "multiMAN launch failed: %d",(int)rc);
+    return (int)rc;
 }
 
 static void library_screen(void){
@@ -516,17 +519,47 @@ static void settings_screen(void){
     centered(930,"O: BACK",0.9f,0xBBD8FFFFu);
 }
 static void translation_screen(void){
-    /*
-     * Minimal isolation screen for the reported freeze on entry.
-     * No font calls, image calls, gradients, sockets, or network work.
-     * If this remains stable on hardware, restore UI elements gradually.
-     */
-    rsxkit_ui_rect(120,120,1680,840,0x07152CE8u);
-    rsxkit_ui_rect(120,120,1680,5,0x55B8FFFFu);
-    rsxkit_ui_rect(220,280,1480,4,0x8EDBFFFFu);
-    rsxkit_ui_rect(220,420,1480,4,0x8EDBFFFFu);
-    rsxkit_ui_rect(220,560,1480,4,0x8EDBFFFFu);
-    rsxkit_ui_rect(220,700,1480,4,0x8EDBFFFFu);
+    static const char *actions[4]={"ENTER TEXT","TARGET LANGUAGE","TRANSLATE NOW","CONNECT PHONE"};
+    char input_line[112];
+    char output_line[112];
+    float y;
+    int i;
+    rsxkit_ui_rect(110,82,1700,916,0x07152CF0u);
+    rsxkit_ui_rect(110,82,1700,6,0x55B8FFFFu);
+    centered(112,"PS5 PREMIUM - TRANSLATOR",1.75f,0xFFFFFFFFu);
+    centered(164,"D-PAD: SELECT   LEFT/RIGHT: CHANGE   X: CONFIRM   O: BACK",0.68f,0xBBD8FFFFu);
+
+    rsxkit_ui_rect(205,225,1510,175,0x10294AE8u);
+    rsxkit_ui_text(245,248,"SOURCE TEXT",0.86f,0x8EDBFFFFu,24);
+    if(translator_input[0]){
+        snprintf(input_line,sizeof(input_line),"%.100s",translator_input);
+        rsxkit_ui_text(245,302,input_line,0.72f,0xFFFFFFFFu,100);
+    }else{
+        rsxkit_ui_text(245,302,"No text entered - choose ENTER TEXT",0.78f,0xBBD8FFFFu,48);
+    }
+
+    rsxkit_ui_rect(205,425,1510,112,0x10294AE8u);
+    rsxkit_ui_text(245,446,"TARGET LANGUAGE",0.78f,0x8EDBFFFFu,24);
+    rsxkit_ui_text(245,484,translator_lang_names[translator_target],0.96f,0xFFFFFFFFu,32);
+
+    rsxkit_ui_rect(205,560,1510,180,0x10294AE8u);
+    rsxkit_ui_text(245,582,"TRANSLATION RESULT",0.78f,0x8EDBFFFFu,24);
+    if(translator_display_output[0]){
+        snprintf(output_line,sizeof(output_line),"%.100s",translator_display_output);
+        rsxkit_ui_text(245,630,output_line,0.72f,0xFFFFFFFFu,100);
+    }else{
+        rsxkit_ui_text(245,630,"Your translated text will appear here",0.76f,0xBBD8FFFFu,48);
+    }
+
+    for(i=0;i<4;i++){
+        float x=205.0f+(float)i*382.0f;
+        uint32_t panel=(i==translator_action)?0x1768BBDCu:0x0C2140E8u;
+        rsxkit_ui_rect(x,790,350,94,panel);
+        if(i==translator_action)rsxkit_ui_rect(x,790,350,5,0x8EDBFFFFu);
+        y=824.0f;
+        rsxkit_ui_text(x+18.0f,y,actions[i],0.67f,0xFFFFFFFFu,32);
+    }
+    rsxkit_ui_text(220,916,translator_status,0.72f,0x8EDBFFFFu,96);
 }
 static void store_unavailable_screen(void){
     background();
