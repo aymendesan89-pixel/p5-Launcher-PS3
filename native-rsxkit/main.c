@@ -527,7 +527,7 @@ static void home(void){
     int i;
     background();
     arabic_part(0,260,320,48,770,62,380,58);
-    centered(160,"ASTRO BOT",3.3f,0xFFFFFFFFu);
+    centered(160.0f+(setting_animations?sinf((float)frame_no*0.045f)*5.0f:0.0f),"ASTRO BOT",3.3f,0xFFFFFFFFu);
     centered(225,"PS5 PREMIUM V",1.35f,0xD6E9FFFFu);
     for(i=0;i<4;i++){
         float cx=240.0f+(float)i*480.0f;
@@ -627,8 +627,8 @@ int main(void){
             int row=game_selected/8, col=game_selected%8;
             if(p&16u){ if(col>0)game_selected--; }
             if(p&32u){ if(col<7 && game_selected+1<game_count)game_selected++; }
-            if(p&1u){ if(row>0)game_selected-=6; }
-            if(p&2u){ if(game_selected+6<game_count)game_selected+=6; }
+            if(p&1u){ if(row>0)game_selected-=8; }
+            if(p&2u){ if(game_selected+8<game_count)game_selected+=8; }
             if(game_selected/8<game_scroll)game_scroll=game_selected/8;
             if(game_selected/8>=game_scroll+3)game_scroll=game_selected/8-2;
             if(p&8u)screen_mode=0;
