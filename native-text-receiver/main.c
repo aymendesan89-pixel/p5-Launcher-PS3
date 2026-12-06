@@ -10,6 +10,7 @@
 #include <sysutil/video.h>
 #include <io/pad.h>
 #include <stdint.h>
+#include <sys/process.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
