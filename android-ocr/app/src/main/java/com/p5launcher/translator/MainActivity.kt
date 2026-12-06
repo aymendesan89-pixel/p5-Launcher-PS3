@@ -57,7 +57,7 @@ class MainActivity : ComponentActivity() {
         }
         ipInput = EditText(this).apply {
             hint = "PS3 IP address (example: 192.168.1.20)"
-            singleLine = true
+            setSingleLine(true)
             setText("")
         }
         val connectButton = Button(this).apply { text = "Connect to PS3" }
@@ -143,7 +143,6 @@ class MainActivity : ComponentActivity() {
     private fun onRecognizedText(text: String) {
         runOnUiThread { lastText.text = text }
         val now = System.currentTimeMillis()
-        // Avoid flooding the PS3 with the same subtitle on every camera frame.
         if (text == lastSent && now - lastSentAt < 2500L) return
         if (text == lastSent) return
         lastSent = text
