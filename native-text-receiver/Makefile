@@ -35,7 +35,7 @@ BINFILES :=
 VCGFILES :=
 export LD := $(CC)
 export OFILES := $(CFILES:.c=.o)
-export INCLUDES := $(LIBPSL1GHT_INC) -I$(CURDIR)/$(INCLUDE) -I$(CURDIR)/$(BUILD)
+export INCLUDES := $(LIBPSL1GHT_INC) -I$(INCLUDE) -I$(CURDIR)/$(BUILD)
 .PHONY: $(BUILD) clean pkg
 $(BUILD):
 	@[ -d $@ ] || mkdir -p $@
