@@ -238,11 +238,17 @@ static void scan_games(void){
 }
 static void library_screen(void){
     int i;
-    const int cols=6, visible_rows=3;
-    const float tile_w=230.0f, tile_h=190.0f, gap_x=25.0f, gap_y=24.0f;
+    /* Compact PlayStation-style square tiles: 8 columns x 3 visible rows. */
+    const int cols=8, visible_rows=3;
+    const float tile=142.0f, gap_x=22.0f, gap_y=32.0f;
+    const float start_x=269.0f, start_y=175.0f;
+    static const uint32_t tile_colors[8]={
+        0x1768B8FFu,0x6A3BA8FFu,0x168A91FFu,0xA34D36FFu,
+        0x3767AFFFu,0x9A6A26FFu,0x397B58FFu,0x76508FFFu
+    };
     background();
-    centered(62,"GAME LIBRARY",2.5f,0xFFFFFFFFu);
-    centered(118,"YOUR GAMES",0.95f,0xBBD8FFFFu);
+    rsxkit_ui_text(105.0f,62.0f,"GAME LIBRARY",2.15f,0xFFFFFFFFu,32);
+    rsxkit_ui_text(105.0f,112.0f,"YOUR GAMES",0.88f,0xBBD8FFFFu,24);
     if(game_count==0){
         centered(420,"NO GAMES FOUND",1.8f,0xFFFFFFFFu);
         centered(500,"Check that games are installed on the PS3 HDD",0.85f,0xBBD8FFFFu);
@@ -250,26 +256,28 @@ static void library_screen(void){
         for(i=0;i<cols*visible_rows;i++){
             int idx=game_scroll*cols+i;
             int col=i%cols, row=i/cols;
-            float x=195.0f+(float)col*(tile_w+gap_x);
-            float y=205.0f+(float)row*(tile_h+gap_y);
+            float x=start_x+(float)col*(tile+gap_x);
+            float y=start_y+(float)row*(tile+tile*0.31f+gap_y);
+            uint32_t base=tile_colors[idx%8];
             if(idx>=game_count)break;
             if(idx==game_selected){
-                rsxkit_ui_rect(x-5,y-5,tile_w+10,tile_h+10,0x8EDBFFFFu);
-                rsxkit_ui_rect(x,y,tile_w,tile_h,0x1768BBDCu);
-            }else{
-                rsxkit_ui_rect(x,y,tile_w,tile_h,0x07152CE8u);
+                rsxkit_ui_rect(x-6,y-6,tile+12,tile+12,0xA6E8FFFFu);
+                rsxkit_ui_rect(x-2,y-2,tile+4,tile+4,0xFFFFFFFFu);
             }
-            /* Compact cover-style tile; title remains readable without game artwork. */
-            rsxkit_ui_gradient(x+8,y+8,tile_w-16,112,
-                (idx==game_selected)?0x2468A8FFu:0x17365EFFu,
-                0x0A1B36FFu,0x102A4AFFu,0x061126FFu);
-            rsxkit_ui_text(x+18,y+25,"PS3",1.0f,0xD9EEFFFFu,16);
-            rsxkit_ui_text(x+18,y+133,games[idx].name,0.78f,0xFFFFFFFFu,42);
-            if(idx==game_selected)
-                rsxkit_ui_rect(x+12,y+tile_h-8,tile_w-24,4,0x8EDBFFFFu);
+            rsxkit_ui_rect(x,y,tile,tile,0x061126FFu);
+            rsxkit_ui_gradient(x+3,y+3,tile-6,tile-6,
+                (idx==game_selected)?0x2B8FE8FFu:base,
+                0x10294AFFu,base,0x07152CFFu);
+            /* A clean abstract game-cover mark; real ICON0.PNG artwork can be added next. */
+            rsxkit_ui_rect(x+15,y+15,tile-30,2,0xA8DFFFFFFu);
+            rsxkit_ui_text(x+16,y+27,"PS3",1.35f,0xFFFFFFFFu,16);
+            rsxkit_ui_text(x+16,y+78,"GAME",0.72f,0xD8EEFFFFu,16);
+            rsxkit_ui_rect(x+15,y+tile-19,tile-30,3,0xA8DFFFFFFu);
+            rsxkit_ui_text_fit(x-5,y+tile+8,games[idx].name,0.73f,
+                (idx==game_selected)?0xFFFFFFFFu:0xD6E9FFFFu,tile+10);
         }
     }
-    /* PS5-like navigation strip along the bottom edge. */
+    /* Compact bottom navigation strip. */
     rsxkit_ui_rect(0,900,W,180,0x020817E8u);
     rsxkit_ui_rect(0,900,W,3,0x55B8FFFFu);
     rsxkit_ui_text(250,965,"HOME",1.0f,0xBBD8FFFFu,16);
