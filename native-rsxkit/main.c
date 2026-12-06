@@ -539,53 +539,30 @@ static void settings_screen(void){
     centered(930,"O: BACK",0.9f,0xBBD8FFFFu);
 }
 static void translation_screen(void){
+    /*
+     * Diagnostic-safe translator page:
+     * avoid text_fit/text_wrap and centered text helpers here while isolating
+     * the full-screen freeze reported on real PS3 hardware.
+     */
     background();
-    centered(65,"PS3 ONLINE TRANSLATOR",2.2f,0xFFFFFFFFu);
-    centered(122,"AUTODETECT SOURCE LANGUAGE",0.95f,0x8EDBFFFFu);
-    rsxkit_ui_rect(220,190,1480,175,0x07152CE8u);
-    rsxkit_ui_text(250,210,"INPUT TEXT",0.9f,0x8EDBFFFFu,24);
-    if(translator_input[0])rsxkit_ui_text_fit(250,258,translator_input,1.05f,0xFFFFFFFFu,1400);
-    else rsxkit_ui_text(250,258,"No text entered - press X on Enter Text",1.0f,0xBBD8FFFFu,60);
-    rsxkit_ui_rect(220,390,1480,92,0x07152CE8u);
-    rsxkit_ui_text(250,410,"TARGET LANGUAGE",0.8f,0x8EDBFFFFu,24);
-    rsxkit_ui_text(720,410,translator_lang_names[translator_target],1.25f,0xFFFFFFFFu,32);
-    rsxkit_ui_text(1100,414,"LEFT / RIGHT TO CHANGE",0.72f,0xBBD8FFFFu,32);
-    rsxkit_ui_rect(220,500,1480,285,0x020817E8u);
-    rsxkit_ui_rect(220,500,1480,3,0x55B8FFFFu);
-    rsxkit_ui_text(250,520,"TRANSLATION RESULT",0.9f,0x8EDBFFFFu,32);
-    if(translator_display_output[0]){
-        const char *line=translator_display_output;
-        int row;
-        for(row=0;row<4&&line&&*line;row++){
-            const char *next=NULL;
-            size_t bytes=rsxkit_ui_text_wrap(line,1.0f,1390.0f,&next);
-            char linebuf[512];
-            if(bytes>=sizeof(linebuf))bytes=sizeof(linebuf)-1;
-            memcpy(linebuf,line,bytes);linebuf[bytes]=0;
-            rsxkit_ui_text(250,570.0f+(float)row*43.0f,linebuf,1.0f,0xFFFFFFFFu,0);
-            if(!next||next<=line)break;
-            line=next;
-        }
-    }else{
-        rsxkit_ui_text(250,575,"Your translated text will appear here.",1.0f,0xBBD8FFFFu,64);
-    }
-    {
-        const char *labels[4]={"ENTER TEXT","CHANGE TARGET","TRANSLATE","CONNECT PHONE"};
-        int i;
-        for(i=0;i<4;i++){
-            float x=90.0f+(float)i*455.0f;
-            uint32_t col=(translator_action==i)?0x1768BBDCu:0x07152CE8u;
-            rsxkit_ui_rect(x,825,420,76,col);
-            if(translator_action==i)rsxkit_ui_rect(x,825,420,4,0x8EDBFFFFu);
-            rsxkit_ui_text(x+28,850,labels[i],0.95f,0xFFFFFFFFu,32);
-        }
-    }
-    rsxkit_ui_text_fit(250,930,translator_status,0.85f,0xBBD8FFFFu,1400.0f);
-    centered(1015,"PHONE: TCP 45454   SELECT CONNECT PHONE TO START   O: BACK",0.72f,0x8EDBFFFFu);
-    if(!translator_font_ready)
-        centered(1050,"SYSTEM FONT UNAVAILABLE - EXTENDED CHARACTERS MAY NOT DISPLAY",0.65f,0xFFCC88FFu);
-    else if(!translator_arabic_glyphs)
-        centered(1050,"ARABIC GLYPHS NOT CONFIRMED BY SYSTEM FONT",0.65f,0xFFCC88FFu);
+    rsxkit_ui_rect(180,150,1560,760,0x07152CE8u);
+    rsxkit_ui_rect(180,150,1560,5,0x55B8FFFFu);
+    rsxkit_ui_text(230,205,"TRANSLATION",1.8f,0xFFFFFFFFu,24);
+    rsxkit_ui_text(230,300,"INPUT",1.0f,0x8EDBFFFFu,16);
+    rsxkit_ui_text(500,300,translator_input[0] ? "TEXT RECEIVED" : "NO TEXT YET",1.0f,0xFFFFFFFFu,20);
+    rsxkit_ui_text(230,410,"TARGET",1.0f,0x8EDBFFFFu,16);
+    rsxkit_ui_text(500,410,translator_lang_names[translator_target],1.0f,0xFFFFFFFFu,20);
+    rsxkit_ui_text(230,520,"RESULT",1.0f,0x8EDBFFFFu,16);
+    rsxkit_ui_text(500,520,translator_display_output[0] ? "TRANSLATION READY" : "NO RESULT",1.0f,0xFFFFFFFFu,20);
+    rsxkit_ui_rect(230,650,330,80,translator_action==0?0x1768BBDCu:0x10294AFFu);
+    rsxkit_ui_rect(610,650,330,80,translator_action==1?0x1768BBDCu:0x10294AFFu);
+    rsxkit_ui_rect(990,650,330,80,translator_action==2?0x1768BBDCu:0x10294AFFu);
+    rsxkit_ui_rect(1370,650,300,80,translator_action==3?0x1768BBDCu:0x10294AFFu);
+    rsxkit_ui_text(270,680,"ENTER TEXT",0.9f,0xFFFFFFFFu,16);
+    rsxkit_ui_text(650,680,"LANGUAGE",0.9f,0xFFFFFFFFu,16);
+    rsxkit_ui_text(1030,680,"TRANSLATE",0.9f,0xFFFFFFFFu,16);
+    rsxkit_ui_text(1400,680,"PHONE",0.9f,0xFFFFFFFFu,16);
+    rsxkit_ui_text(230,790,"O: BACK     UP/DOWN: SELECT     X: CONFIRM",0.9f,0xBBD8FFFFu,48);
 }
 static void store_unavailable_screen(void){
     background();
