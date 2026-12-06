@@ -6,6 +6,8 @@
 #include <net/net.h>
 #include <sys/select.h>
 #include <sys/time.h>
+#include <unistd.h>
+#include <sysutil/video.h>
 #include <io/pad.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -36,7 +38,7 @@ static void sysutil_callback(uint64_t status, uint64_t param, void *userdata)
 
 static void close_client(void)
 {
-    if (client >= 0) { shutdown(client, SHUT_RDWR); socketclose(client); client = -1; }
+    if (client >= 0) { shutdown(client, SHUT_RDWR); close(client); client = -1; }
 }
 
 static int start_server(void)
@@ -189,7 +191,7 @@ int main(void)
         rsxkit_frame_end();
     }
     close_client();
-    if (listener >= 0) socketclose(listener);
+    if (listener >= 0) close(listener);
     netDeinitialize();
     rsxkit_finish();
     rsxkit_shutdown();
